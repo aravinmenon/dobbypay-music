@@ -15,19 +15,19 @@
   --spotify-green-hover: #1ed760;
   --spotify-green-glow: rgba(30, 215, 96, 0.35);
 
-  --dobby-orange: #1db954;
-  --dobby-orange-hover: #1ed760;
-  --dobby-orange-light: #e8f9ef;
-  --dobby-orange-glow: rgba(30, 215, 96, 0.35);
-  --dobby-gradient: linear-gradient(135deg, #1ed760 0%, #1db954 100%);
-  --dobby-card-gradient: linear-gradient(135deg, #1ed760 0%, #169c46 50%, #117a37 100%);
+  --dobby-orange: #FF6B00;
+  --dobby-orange-hover: #FF8533;
+  --dobby-orange-light: #FFF1E6;
+  --dobby-orange-glow: rgba(255, 107, 0, 0.35);
+  --dobby-gradient: linear-gradient(135deg, #FF8533 0%, #FF6B00 100%);
+  --dobby-card-gradient: linear-gradient(135deg, #FF8533 0%, #FF6B00 50%, #E85A00 100%);
 
   --text-main: #ffffff;
   --text-muted: #b3b3b3;
   --text-subtle: #a7a7a7;
 
   --border-subtle: rgba(255, 255, 255, 0.1);
-  --border-focus: rgba(30, 215, 96, 0.5);
+  --border-focus: rgba(255, 107, 0, 0.5);
 
   --nav-width: 280px;
   --player-height: 90px;
@@ -5632,13 +5632,13 @@ body.in-pip-mode .spotify-floating-title {
 
 /* 1. DobbyPay Orange (Official Default) */
 :root[data-template="dobbypay"], [data-template="dobbypay"] {
-  --dobby-orange: #1db954;
-  --dobby-orange-hover: #1ed760;
+  --dobby-orange: #FF6B00;
+  --dobby-orange-hover: #FF8533;
   --dobby-orange-glow: rgba(255, 107, 0, 0.45);
-  --dobby-gradient: linear-gradient(135deg, #1db954 0%, #FF3D00 100%);
-  --dobby-card-gradient: linear-gradient(135deg, #1db954 0%, #E63500 50%, #992200 100%);
-  --spotify-green: #1db954;
-  --spotify-green-hover: #1ed760;
+  --dobby-gradient: linear-gradient(135deg, #FF8533 0%, #FF6B00 100%);
+  --dobby-card-gradient: linear-gradient(135deg, #FF8533 0%, #FF6B00 50%, #E85A00 100%);
+  --spotify-green: #FF6B00;
+  --spotify-green-hover: #FF8533;
   --spotify-green-glow: rgba(255, 107, 0, 0.35);
   --border-focus: rgba(255, 107, 0, 0.5);
 }

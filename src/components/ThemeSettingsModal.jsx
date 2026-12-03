@@ -4,22 +4,22 @@ import { X, Sun, Moon, Check, Sparkles, Palette, Pipette } from 'lucide-react';
 
 export const THEME_TEMPLATES = [
   {
+    id: 'dobbypay',
+    name: 'DobbyPay Orange',
+    description: 'Official brand orange + bolt energy',
+    primaryColor: '#FF6B00',
+    secondaryColor: '#FF8533',
+    gradient: 'linear-gradient(135deg, #FF8533 0%, #FF6B00 100%)',
+    badge: 'Default'
+  },
+  {
     id: 'spotify',
     name: 'Spotify Emerald',
     description: 'Classic Spotify green',
     primaryColor: '#1DB954',
     secondaryColor: '#1ED760',
     gradient: 'linear-gradient(135deg, #1DB954 0%, #179b45 100%)',
-    badge: 'Default'
-  },
-  {
-    id: 'dobbypay',
-    name: 'Electric Orange',
-    description: 'High-energy orange accents',
-    primaryColor: '#FF6B00',
-    secondaryColor: '#FF3D00',
-    gradient: 'linear-gradient(135deg, #FF6B00 0%, #FF3D00 100%)',
-    badge: 'Bold'
+    badge: 'Classic'
   },
   {
     id: 'cyberpunk',

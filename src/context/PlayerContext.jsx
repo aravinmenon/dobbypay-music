@@ -277,9 +277,9 @@ export function PlayerProvider({ children }) {
 
   const [themeTemplate, setThemeTemplate] = useState(() => {
     try {
-      return localStorage.getItem('dobbypay_theme_template') || 'spotify';
+      return localStorage.getItem('dobbypay_theme_template') || 'dobbypay';
     } catch {
-      return 'spotify';
+      return 'dobbypay';
     }
   });
 
