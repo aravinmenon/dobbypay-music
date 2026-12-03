@@ -1,4 +1,11 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import {
+  authHeaders,
+  clearSessionTokens,
+  getOrCreateDeviceId,
+  getRefreshToken,
+  saveSessionTokens,
+} from './tokenStore';
 
 // Detect runtime environment:
 const isNativeApp = typeof Capacitor !== 'undefined' && Capacitor.isNativePlatform && Capacitor.isNativePlatform();
@@ -177,11 +184,11 @@ export async function apiFetch(endpoint, options = {}) {
   const base = getApiBase();
   let url = resolveApiUrl(base, endpoint);
 
-  const headers = {
+  const headers = authHeaders({
     'Content-Type': 'application/json',
     'Accept': 'application/json',
     ...(options.headers || {})
-  };
+  });
 
   // 1. Native Android execution via CapacitorHttp
   if (isNativeApp) {
@@ -382,8 +389,9 @@ export async function registerUser({ username, email, password, fullName, phone 
           user: data.user,
           message: data.message || 'Registration saved to MySQL.',
           adminWhatsApp: data.adminWhatsApp || null,
-          whatsappUrl: data.whatsappUrl || null,
+          whatsappUrl: null,
           whatsappSent: !!data.whatsappSent,
+          whatsappAutoConfigured: !!data.whatsappAutoConfigured,
           whatsappStatus: data.whatsappStatus || null,
         };
       }
@@ -417,7 +425,14 @@ export async function loginUser({ identifier, password }) {
     return { success: false, error: 'Username/Email and Password are required' };
   }
 
-  const payload = { identifier: cleanId, email: cleanId, password: cleanPass };
+  const payload = {
+    identifier: cleanId,
+    email: cleanId,
+    password: cleanPass,
+    deviceId: getOrCreateDeviceId(),
+    deviceName: isNativeApp ? 'Android APK' : 'Web browser',
+    platform: isNativeApp ? 'android' : 'web',
+  };
   let lastError = null;
 
   for (const url of expressAuthUrls('login')) {
@@ -427,7 +442,18 @@ export async function loginUser({ identifier, password }) {
       if (ok && (data.success || data.status)) {
         const u = data.user || data;
         localStorage.setItem('dobbypay_current_user', JSON.stringify(u));
-        return { success: true, user: u, transactions: data.transactions || [] };
+        saveSessionTokens({
+          accessToken: data.accessToken,
+          refreshToken: data.refreshToken,
+          deviceId: data.deviceId,
+        });
+        return {
+          success: true,
+          user: u,
+          transactions: data.transactions || [],
+          accessToken: data.accessToken || null,
+          refreshToken: data.refreshToken || null,
+        };
       }
 
       if (status === 403 || data.notApproved || data.suspended) {
@@ -522,6 +548,66 @@ export function updateCurrentUserProfile(updates = {}) {
 
 export function logoutUser() {
   localStorage.removeItem('dobbypay_current_user');
+  clearSessionTokens();
+}
+
+export async function forgotPassword({ identifier, channel = 'email' }) {
+  const res = await apiFetch('/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ identifier, channel }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok && data.error) throw new Error(data.error);
+  return { success: true, ...data };
+}
+
+export async function resetPasswordWithOtp({ identifier, code, newPassword }) {
+  const res = await apiFetch('/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({ identifier, code, newPassword }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.success === false) {
+    return { success: false, error: data.error || 'Reset failed' };
+  }
+  clearSessionTokens();
+  return { success: true, ...data };
+}
+
+export async function refreshAccessToken() {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) return { success: false, error: 'No refresh token' };
+  const res = await apiFetch('/auth/refresh', {
+    method: 'POST',
+    body: JSON.stringify({
+      refreshToken,
+      deviceId: getOrCreateDeviceId(),
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.accessToken) {
+    return { success: false, error: data.error || 'Refresh failed' };
+  }
+  saveSessionTokens({
+    accessToken: data.accessToken,
+    refreshToken: data.refreshToken,
+    deviceId: data.deviceId,
+  });
+  return { success: true, ...data };
+}
+
+export async function logoutAllDevices() {
+  const res = await apiFetch('/auth/logout-all', { method: 'POST', body: '{}' });
+  const data = await res.json().catch(() => ({}));
+  clearSessionTokens();
+  localStorage.removeItem('dobbypay_current_user');
+  return data;
+}
+
+export async function fetchAuthDevices() {
+  const res = await apiFetch('/auth/devices');
+  const data = await res.json().catch(() => ({}));
+  return data.devices || [];
 }
 
 /**
@@ -564,8 +650,9 @@ export async function approveUserAndSendEmail(userId, approvedBy = 'Super Admin'
           message: data.message || 'User approved successfully!',
           emailStatus: data.emailStatus,
           user: data.user,
-          whatsappUrl: data.whatsappUrl || null,
+          whatsappUrl: null,
           whatsappSent: !!data.whatsappSent,
+          whatsappAutoConfigured: !!data.whatsappAutoConfigured,
           whatsappStatus: data.whatsappStatus || null,
         };
       }
@@ -573,6 +660,58 @@ export async function approveUserAndSendEmail(userId, approvedBy = 'Super Admin'
   } catch (_) {}
 
   throw new Error('Failed to approve user on server');
+}
+
+/**
+ * Silent auto WhatsApp to Admin — never opens compose / "send type" UI.
+ */
+export async function notifyAdminWhatsAppAuto(userOrPayload = {}) {
+  const payload =
+    typeof userOrPayload === 'object' && userOrPayload
+      ? {
+          userId: userOrPayload.id || userOrPayload.userId || null,
+          name: userOrPayload.name || userOrPayload.fullName || userOrPayload.username,
+          username: userOrPayload.username || userOrPayload.name,
+          email: userOrPayload.email,
+          phone: userOrPayload.phone,
+          role: userOrPayload.role || 'client',
+          identifier: userOrPayload.email || userOrPayload.username || userOrPayload.name,
+        }
+      : {};
+
+  const urls = ['/api/whatsapp/notify-admin'];
+  const base = getApiBase();
+  if (base && !base.startsWith('/')) {
+    urls.unshift(`${base.replace(/\/$/, '')}/whatsapp/notify-admin`);
+  }
+
+  let lastError = 'Automatic WhatsApp failed';
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      return {
+        success: !!(data.success || data.whatsappSent),
+        whatsappSent: !!data.whatsappSent,
+        whatsappUrl: null,
+        whatsappAutoConfigured: !!data.whatsappAutoConfigured,
+        message: data.message || data.error || lastError,
+        whatsappStatus: data.whatsappStatus || null,
+      };
+    } catch (err) {
+      lastError = err.message || lastError;
+    }
+  }
+  return {
+    success: false,
+    whatsappSent: false,
+    whatsappUrl: null,
+    message: lastError,
+  };
 }
 
 /**

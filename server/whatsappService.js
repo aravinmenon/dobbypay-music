@@ -1,14 +1,28 @@
 /**
  * WhatsApp notifications for registration + approval.
  *
- * Modes (first match wins for server-side send):
+ * Auto-send modes (first match wins — silent, no compose UI):
  * 1) Meta WhatsApp Cloud API — WHATSAPP_TOKEN + WHATSAPP_PHONE_NUMBER_ID
  * 2) Twilio WhatsApp — TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_WHATSAPP_FROM
- * 3) CallMeBot (admin personal notify) — CALLMEBOT_APIKEY (+ phone)
+ * 3) CallMeBot (admin personal notify) — CALLMEBOT_APIKEY
  *
- * Always returns a wa.me deep link so web/APK can auto-open WhatsApp
- * even when no Cloud API credentials are configured.
+ * Clients must NOT open wa.me compose ("send type") when using automatic notify.
+ * wa.me URLs are returned only as optional metadata for staff tools.
  */
+
+/** True when at least one silent WhatsApp API provider is configured. */
+export function isAutoWhatsAppConfigured() {
+  const hasMeta =
+    !!(process.env.WHATSAPP_TOKEN || process.env.WHATSAPP_CLOUD_TOKEN) &&
+    !!process.env.WHATSAPP_PHONE_NUMBER_ID;
+  const hasTwilio = !!(
+    process.env.TWILIO_ACCOUNT_SID &&
+    process.env.TWILIO_AUTH_TOKEN &&
+    process.env.TWILIO_WHATSAPP_FROM
+  );
+  const hasCallMeBot = !!process.env.CALLMEBOT_APIKEY;
+  return hasMeta || hasTwilio || hasCallMeBot;
+}
 
 function digitsOnly(value) {
   return String(value || '').replace(/[^0-9]/g, '');
@@ -165,7 +179,8 @@ async function sendViaCallMeBot(toPhone, message) {
 }
 
 /**
- * Try server-side WhatsApp send; always include wa.me fallback URL.
+ * Silent server-side WhatsApp send only (no compose / "send type" UI).
+ * Returns whatsappUrl for metadata, but clients should not open it for auto notify.
  */
 export async function notifyWhatsApp({ toPhone, message, label = 'notify' }) {
   const phone = normalizeWhatsAppPhone(toPhone);
@@ -175,8 +190,25 @@ export async function notifyWhatsApp({ toPhone, message, label = 'notify' }) {
       sent: false,
       mode: 'skipped',
       reason: 'missing_phone',
+      autoConfigured: isAutoWhatsAppConfigured(),
       whatsappUrl: null,
       message,
+    };
+  }
+
+  if (!isAutoWhatsAppConfigured()) {
+    console.warn(
+      `📱 WhatsApp [${label}] auto-send not configured — set CALLMEBOT_APIKEY (or Meta/Twilio). Skipping compose link.`
+    );
+    return {
+      sent: false,
+      mode: 'auto_unavailable',
+      reason: 'no_whatsapp_api_configured',
+      autoConfigured: false,
+      whatsappUrl: null,
+      message,
+      hint:
+        'Set CALLMEBOT_APIKEY (or WHATSAPP_TOKEN + WHATSAPP_PHONE_NUMBER_ID / Twilio) for silent auto-send. Compose/wa.me is disabled.',
     };
   }
 
@@ -184,35 +216,57 @@ export async function notifyWhatsApp({ toPhone, message, label = 'notify' }) {
     const meta = await sendViaMetaCloud(phone, message);
     if (meta) {
       console.log(`📱 WhatsApp [${label}] sent via Meta Cloud → ${phone}`);
-      return { sent: true, mode: 'api', provider: meta.provider, whatsappUrl, message };
+      return {
+        sent: true,
+        mode: 'api',
+        provider: meta.provider,
+        autoConfigured: true,
+        whatsappUrl: null,
+        message,
+      };
     }
     const twilio = await sendViaTwilio(phone, message);
     if (twilio) {
       console.log(`📱 WhatsApp [${label}] sent via Twilio → ${phone}`);
-      return { sent: true, mode: 'api', provider: twilio.provider, whatsappUrl, message };
+      return {
+        sent: true,
+        mode: 'api',
+        provider: twilio.provider,
+        autoConfigured: true,
+        whatsappUrl: null,
+        message,
+      };
     }
     const bot = await sendViaCallMeBot(phone, message);
     if (bot) {
       console.log(`📱 WhatsApp [${label}] sent via CallMeBot → ${phone}`);
-      return { sent: true, mode: 'api', provider: bot.provider, whatsappUrl, message };
+      return {
+        sent: true,
+        mode: 'api',
+        provider: bot.provider,
+        autoConfigured: true,
+        whatsappUrl: null,
+        message,
+      };
     }
   } catch (err) {
     console.warn(`📱 WhatsApp [${label}] API send failed:`, err.message);
     return {
       sent: false,
-      mode: 'link_fallback',
+      mode: 'api_error',
       error: err.message,
-      whatsappUrl,
+      autoConfigured: true,
+      whatsappUrl: null,
       message,
     };
   }
 
-  console.log(`📱 WhatsApp [${label}] no API keys — returning wa.me link for ${phone}`);
   return {
     sent: false,
-    mode: 'link_fallback',
-    reason: 'no_whatsapp_api_configured',
-    whatsappUrl,
+    mode: 'auto_unavailable',
+    reason: 'no_provider_matched',
+    autoConfigured: isAutoWhatsAppConfigured(),
+    whatsappUrl: null,
     message,
   };
 }

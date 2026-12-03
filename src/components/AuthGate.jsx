@@ -3,18 +3,21 @@ import { usePlayer } from '../context/PlayerContext';
 import {
   Lock, Mail, User, Phone, ArrowRight,
   ShieldAlert, AlertCircle, CheckCircle2, LogIn, UserPlus,
-  MessageCircle, ExternalLink, RefreshCw
+  MessageCircle, RefreshCw
 } from 'lucide-react';
 import DobbyPayLogo from './DobbyPayLogo';
 import SupportChatWidget from './SupportChatWidget';
+import ForgotPasswordPanel from './ForgotPasswordPanel';
 import {
   requestAccountReactivation,
+  notifyAdminWhatsAppAuto,
   getApiBase,
   setApiBaseOverride,
   clearDeadApiOverride
 } from '../services/authService';
 import { APP_FEATURE_SHORT } from '../data/appFeatures';
 import { applyAppSurface } from '../utils/appSurface';
+import { ensureApiAwake, startKeepAlivePing } from '../utils/coldStart';
 
 export default function AuthGate() {
   useEffect(() => {
@@ -28,7 +31,7 @@ export default function AuthGate() {
   } = usePlayer();
 
   // Mode defaults to 'login'
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const [mode, setMode] = useState('login'); // 'login' | 'register' | 'forgot'
   const [formData, setFormData] = useState({
     identifier: '',
     username: '',
@@ -44,7 +47,23 @@ export default function AuthGate() {
   const [apiUrlDraft, setApiUrlDraft] = useState(() => {
     try { return getApiBase(); } catch { return ''; }
   });
+  const [apiWakeMsg, setApiWakeMsg] = useState(null);
 
+  useEffect(() => {
+    let cancelled = false;
+    ensureApiAwake({
+      onStatus: (s) => {
+        if (!cancelled) setApiWakeMsg(s.ready ? null : s.message);
+      },
+    }).finally(() => {
+      if (!cancelled) setApiWakeMsg(null);
+    });
+    const stop = startKeepAlivePing();
+    return () => {
+      cancelled = true;
+      stop();
+    };
+  }, []);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -174,8 +193,9 @@ export default function AuthGate() {
           user: res.user,
           error: res.message || 'Registration stored in database! Pending Admin & Super Admin approval.',
           adminWhatsApp: res.adminWhatsApp || '+919597072006',
-          whatsappUrl: res.whatsappUrl || null,
+          whatsappUrl: null,
           whatsappSent: !!res.whatsappSent,
+          whatsappAutoConfigured: !!res.whatsappAutoConfigured,
         });
 
         // Auto-open WhatsApp approval message to Admin (wa.me) if API did not already send
@@ -189,6 +209,8 @@ export default function AuthGate() {
           }
         } else if (res.whatsappSent && typeof triggerToast === 'function') {
           triggerToast('📱 WhatsApp sent to Admin automatically');
+        } else if (typeof triggerToast === 'function') {
+          triggerToast('📱 Tap “Notify Admin automatically” to silent-send (no compose screen)');
         }
       } else {
         const isConflict = res.alreadyExists || (res.error && res.error.toLowerCase().includes('already registered'));
@@ -222,30 +244,35 @@ export default function AuthGate() {
 
 
 
-  const openWhatsAppApproval = () => {
-    if (!approvalAlert) return;
-    if (approvalAlert.whatsappUrl) {
-      window.open(approvalAlert.whatsappUrl, '_blank', 'noopener,noreferrer');
-      return;
+  /** Silent server send — never opens wa.me compose / type-and-send UI. */
+  const notifyAdminAutomatically = async () => {
+    if (!approvalAlert?.user) return;
+    setLoading(true);
+    try {
+      const res = await notifyAdminWhatsAppAuto(approvalAlert.user);
+      setApprovalAlert((prev) => ({
+        ...prev,
+        whatsappSent: !!res.whatsappSent,
+        whatsappUrl: null,
+        whatsappAutoConfigured: !!res.whatsappAutoConfigured,
+        error: res.whatsappSent
+          ? 'Admin notified on WhatsApp automatically. Enter your password once approved.'
+          : res.message || prev?.error,
+      }));
+      if (typeof triggerToast === 'function') {
+        triggerToast(
+          res.whatsappSent
+            ? '📱 WhatsApp sent to Admin automatically'
+            : `📱 ${res.message || 'Automatic WhatsApp not configured'}`
+        );
+      }
+    } catch (err) {
+      if (typeof triggerToast === 'function') {
+        triggerToast(`📱 ${err.message || 'Automatic WhatsApp failed'}`);
+      }
+    } finally {
+      setLoading(false);
     }
-    const phone = (approvalAlert.adminWhatsApp || '919597072006').replace(/[^0-9]/g, '');
-    const user = approvalAlert.user || {};
-    const suspended = !!approvalAlert.suspended;
-    const text = encodeURIComponent(
-      suspended
-        ? `Hello Super Admin, my DobbyPay Music account was suspended.\n\n` +
-          `👤 Name: ${user.name || user.username || 'User'}\n` +
-          `📧 Email: ${user.email || 'N/A'}\n` +
-          `🆔 User ID: ${user.id || 'N/A'}\n\n` +
-          `Please reactivate my account so I can log in, like songs and use payments again. Thank you!`
-        : `Hello Admin, I have registered on DobbyPay Music.\n\n` +
-          `👤 Name: ${user.name || user.username || 'User'}\n` +
-          `📧 Email: ${user.email || 'N/A'}\n` +
-          `🆔 User ID: ${user.id || 'N/A'}\n` +
-          `💼 Role: ${user.role || 'client'}\n\n` +
-          `Please approve my access so I can log in. Thank you!`
-    );
-    window.open(`https://wa.me/${phone}?text=${text}`, '_blank', 'noopener,noreferrer');
   };
 
   const handleRequestReactivation = async () => {
@@ -330,7 +357,10 @@ export default function AuthGate() {
                     <>
                       Hello <strong>{approvalAlert.user?.name || approvalAlert.user?.username}</strong>! Your account has been registered in the MySQL database (Role: <strong>{approvalAlert.user?.role || 'client'}</strong>, Status: <span style={{ color: '#f59e0b' }}>pending</span>).
                       <br />
-                      Before you can log in, an <strong>Admin</strong> or <strong>Super Admin</strong> must approve your account. Send a quick approval request on WhatsApp below, then enter your password to sign in once approved!
+                      Before you can log in, an <strong>Admin</strong> or <strong>Super Admin</strong> must approve your account.
+                      {approvalAlert.whatsappSent
+                        ? ' Admin was notified on WhatsApp automatically — enter your password once approved.'
+                        : ' Tap Notify Admin automatically below (silent send — no WhatsApp compose screen).'}
                     </>
                   ) : approvalAlert.suspended ? (
                     <>
@@ -338,7 +368,7 @@ export default function AuthGate() {
                       Login, liked songs sync and payments are blocked.
                       {approvalAlert.reactivationRequested
                         ? ' Your reactivation request is waiting for Super Admin.'
-                        : ' Request reactivation below, or WhatsApp Super Admin.'}
+                        : ' Request reactivation below, or notify Super Admin automatically.'}
                     </>
                   ) : (
                     <>
@@ -362,12 +392,20 @@ export default function AuthGate() {
                   )}
                   <button
                     type="button"
-                    onClick={openWhatsAppApproval}
+                    onClick={notifyAdminAutomatically}
                     className="auth-whatsapp-btn"
+                    disabled={loading || !!approvalAlert.whatsappSent}
+                    title="Sends silently via server API — does not open WhatsApp compose"
                   >
                     <MessageCircle size={18} fill="#ffffff" color="#22c55e" />
-                    <span>{approvalAlert.suspended ? 'WhatsApp Super Admin' : 'Send Approval Request on WhatsApp'}</span>
-                    <ExternalLink size={14} />
+                    <span>
+                      {approvalAlert.whatsappSent
+                        ? 'Admin notified automatically'
+                        : approvalAlert.suspended
+                          ? 'Notify Super Admin automatically'
+                          : 'Notify Admin automatically'}
+                    </span>
+                    {approvalAlert.whatsappSent ? <CheckCircle2 size={14} /> : null}
                   </button>
 
                   <button
@@ -385,7 +423,24 @@ export default function AuthGate() {
           </div>
         )}
 
+        {apiWakeMsg && (
+          <div
+            style={{
+              marginBottom: 12,
+              padding: '10px 12px',
+              borderRadius: 10,
+              background: 'rgba(59,130,246,0.12)',
+              border: '1px solid rgba(59,130,246,0.35)',
+              fontSize: '0.8rem',
+              color: '#bfdbfe',
+            }}
+          >
+            {apiWakeMsg}
+          </div>
+        )}
+
         {/* Tab Switcher: Sign In vs Create Account */}
+        {mode !== 'forgot' && (
         <div className="auth-gate-tabs">
           <button
             className={`auth-gate-tab ${mode === 'login' ? 'active' : ''}`}
@@ -402,6 +457,7 @@ export default function AuthGate() {
             <span>Create Account</span>
           </button>
         </div>
+        )}
 
         {/* Standard Error Alert */}
         {errorMsg && (
@@ -522,12 +578,23 @@ export default function AuthGate() {
             </button>
 
             <p className="auth-switch-hint">
+              <button type="button" className="auth-text-link" onClick={() => { setMode('forgot'); setErrorMsg(null); }}>
+                Forgot password?
+              </button>
+              {' · '}
               Don&apos;t have an account?{' '}
               <button type="button" className="auth-text-link" onClick={() => { setMode('register'); setErrorMsg(null); }}>
                 Sign up
               </button>
             </p>
           </form>
+        )}
+
+        {mode === 'forgot' && (
+          <ForgotPasswordPanel
+            triggerToast={triggerToast}
+            onBack={() => setMode('login')}
+          />
         )}
 
         {/* Registration Form */}

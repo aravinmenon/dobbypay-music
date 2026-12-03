@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { MessageCircle, X, Send, ExternalLink, RefreshCw } from 'lucide-react';
-import { apiFetch, requestAccountReactivation } from '../services/authService';
+import { MessageCircle, X, Send, RefreshCw } from 'lucide-react';
+import { apiFetch, requestAccountReactivation, notifyAdminWhatsAppAuto } from '../services/authService';
 
 const SESSION_KEY = 'dobbypay_music_auth_chat_session';
 
@@ -163,16 +163,34 @@ export default function SupportChatWidget() {
     }
   };
 
-  const openWhatsApp = () => {
-    if (lastStatus?.whatsappUrl) {
-      window.open(lastStatus.whatsappUrl, '_blank', 'noopener,noreferrer');
+  const notifyAdminAutomatically = async () => {
+    if (!lastStatus?.user) {
+      setMessages((prev) => [...prev, {
+        sender: 'bot',
+        message: 'Send your email/username first so I can notify Admin automatically.',
+        created_at: new Date().toISOString()
+      }]);
       return;
     }
-    setMessages((prev) => [...prev, {
-      sender: 'bot',
-      message: 'Send your email/username first so I can prepare the WhatsApp approval message for Admin.',
-      created_at: new Date().toISOString()
-    }]);
+    setTyping(true);
+    try {
+      const res = await notifyAdminWhatsAppAuto(lastStatus.user);
+      setMessages((prev) => [...prev, {
+        sender: 'bot',
+        message: res.whatsappSent
+          ? '📱 Admin notified on WhatsApp automatically (no compose screen).'
+          : (res.message || 'Automatic WhatsApp is not configured on the server.'),
+        created_at: new Date().toISOString()
+      }]);
+    } catch (err) {
+      setMessages((prev) => [...prev, {
+        sender: 'bot',
+        message: err.message || 'Automatic WhatsApp failed.',
+        created_at: new Date().toISOString()
+      }]);
+    } finally {
+      setTyping(false);
+    }
   };
 
   const requestReactivation = async () => {
@@ -241,11 +259,10 @@ export default function SupportChatWidget() {
                     Request Reactivation
                   </button>
                 )}
-                {!lastStatus.canLogin && lastStatus.whatsappUrl && (
-                  <button type="button" className="dobby-chat-wa-btn" onClick={openWhatsApp}>
+                {!lastStatus.canLogin && lastStatus.user && (
+                  <button type="button" className="dobby-chat-wa-btn" onClick={notifyAdminAutomatically}>
                     <MessageCircle size={14} />
-                    Send WhatsApp Intimation
-                    <ExternalLink size={12} />
+                    Notify Admin automatically
                   </button>
                 )}
                 <button type="button" className="dobby-chat-refresh-btn" onClick={refreshStatus}>

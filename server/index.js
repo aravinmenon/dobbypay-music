@@ -14,15 +14,25 @@ import {
   notifyAdminNewRegistration,
   notifyUserApproval,
   getAdminWhatsAppPhone,
+  isAutoWhatsAppConfigured,
 } from './whatsappService.js';
+import { applySecurity, apiLimiter, authLimiter } from './middleware/security.js';
+import { optionalAuth } from './middleware/authJwt.js';
+import { registerAuthSecurityRoutes, issueSessionTokens } from './routes/authSecurity.js';
+import { writeAuditLog } from './services/auditService.js';
 dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const distPath = path.join(__dirname, '..', 'dist');
+const APP_STARTED_AT = Date.now();
+const APP_VERSION = process.env.APP_VERSION || '1.1.1';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+applySecurity(app);
+app.set('trust proxy', 1);
 
 // Whitelist authorized frontend origins
 const defaultOrigins = [
@@ -63,12 +73,15 @@ app.use(cors({
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Bypass-Tunnel-Reminder']
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Bypass-Tunnel-Reminder', 'X-Device-Id']
 }));
 
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
+app.use('/api', apiLimiter);
+app.use(optionalAuth);
 
 registerSaavnRoutes(app);
+registerAuthSecurityRoutes(app);
 
 // MySQL connection initialization (+ offline Admin/Super Admin fallback + reconnect)
 initDatabase()
@@ -89,18 +102,30 @@ app.get(['/api', '/api/'], (_req, res) => {
     success: true,
     status: true,
     name: 'DobbyPay Music Express API',
+    version: APP_VERSION,
+    uptimeSec: Math.floor((Date.now() - APP_STARTED_AT) / 1000),
     web: 'https://dobbypay-music.onrender.com/',
     mysql: isDatabaseOnline(),
     mode: isDatabaseOnline() ? 'clever-cloud-mysql' : 'offline-staff-fallback',
     endpoints: {
       health: 'GET /api/health',
+      ping: 'GET /api/ping',
       songs: 'GET /api/songs',
       directors: 'GET /api/directors',
       login: 'POST /api/auth/login',
       register: 'POST /api/auth/register',
+      refresh: 'POST /api/auth/refresh',
+      logout: 'POST /api/auth/logout',
+      logoutAll: 'POST /api/auth/logout-all',
+      devices: 'GET /api/auth/devices',
+      forgotPassword: 'POST /api/auth/forgot-password',
+      resetPassword: 'POST /api/auth/reset-password',
       library: 'GET|PUT /api/library',
       adminUsers: 'GET /api/admin/users',
       approveUser: 'POST /api/admin/approve-user',
+      auditLog: 'GET /api/admin/audit-log',
+      whatsappNotifyAdmin: 'POST /api/whatsapp/notify-admin',
+      whatsappStatus: 'GET /api/whatsapp/status',
       walletTip: 'POST /api/wallet/tip',
       walletTopup: 'POST /api/wallet/topup',
     },
@@ -110,9 +135,37 @@ app.get(['/api', '/api/'], (_req, res) => {
 app.get('/api/health', (_req, res) => {
   res.json({
     success: true,
+    version: APP_VERSION,
+    uptimeSec: Math.floor((Date.now() - APP_STARTED_AT) / 1000),
     mysql: isDatabaseOnline(),
     mode: isDatabaseOnline() ? 'clever-cloud-mysql' : 'offline-staff-fallback',
     staffLogins: isDatabaseOnline() ? undefined : getStaffLoginHints(),
+    whatsappAutoConfigured: isAutoWhatsAppConfigured(),
+  });
+});
+
+/** Lightweight keep-alive for Render free-tier cold starts */
+app.get('/api/ping', (_req, res) => {
+  res.json({
+    success: true,
+    pong: true,
+    version: APP_VERSION,
+    uptimeSec: Math.floor((Date.now() - APP_STARTED_AT) / 1000),
+    mysql: isDatabaseOnline(),
+    ts: Date.now(),
+  });
+});
+
+/** Silent WhatsApp auto-send status (no compose UI). */
+app.get('/api/whatsapp/status', (_req, res) => {
+  res.json({
+    success: true,
+    autoConfigured: isAutoWhatsAppConfigured(),
+    adminWhatsApp: `+${getAdminWhatsAppPhone()}`,
+    mode: isAutoWhatsAppConfigured() ? 'auto_send' : 'auto_unavailable',
+    hint: isAutoWhatsAppConfigured()
+      ? 'Messages send silently via API — no WhatsApp compose screen.'
+      : 'Set CALLMEBOT_APIKEY (free) or Meta/Twilio env vars for automatic send. Compose/wa.me is disabled.',
   });
 });
 
@@ -446,7 +499,7 @@ async function handleRegister(req, res) {
       vip_status: autoApprove
     };
 
-    // Auto WhatsApp to Admin on every new registration (API send and/or wa.me link)
+    // Silent auto WhatsApp to Admin (no wa.me compose / "send type" UI)
     let whatsapp = null;
     try {
       whatsapp = await notifyAdminNewRegistration(user);
@@ -454,6 +507,7 @@ async function handleRegister(req, res) {
       console.warn('WhatsApp register notify note:', waErr.message);
     }
 
+    const waSent = Boolean(whatsapp?.sent);
     return res.status(201).json({
       success: true,
       status: true,
@@ -461,11 +515,14 @@ async function handleRegister(req, res) {
       pendingApproval: !autoApprove,
       message: autoApprove
         ? 'Registration saved to MySQL. You can sign in now.'
-        : 'Registration successful! WhatsApp approval request prepared for Admin. Pending Admin & Super Admin approval before you can log in.',
+        : waSent
+          ? 'Registration successful! Admin was notified on WhatsApp automatically. Pending approval before you can log in.'
+          : 'Registration successful! Pending Admin & Super Admin approval before you can log in.',
       user,
       adminWhatsApp: `+${getAdminWhatsAppPhone()}`,
-      whatsappUrl: whatsapp?.whatsappUrl || null,
-      whatsappSent: Boolean(whatsapp?.sent),
+      whatsappUrl: null,
+      whatsappSent: waSent,
+      whatsappAutoConfigured: isAutoWhatsAppConfigured(),
       whatsappStatus: whatsapp || null,
     });
   } catch (err) {
@@ -616,12 +673,29 @@ async function handleLogin(req, res) {
       vip_status: userRow.role === 'admin' || userRow.role === 'super_admin' || userRow.status === 'active'
     };
 
+    let tokens = {};
+    try {
+      tokens = await issueSessionTokens(req, user, {
+        deviceId: req.body?.deviceId || req.headers['x-device-id'],
+        deviceName: req.body?.deviceName,
+        platform: req.body?.platform,
+      });
+    } catch (tokenErr) {
+      console.warn('JWT session issue note:', tokenErr.message);
+    }
+
     return res.status(200).json({
       success: true,
       status: true,
       message: `Welcome back, ${user.name}!`,
       user,
-      transactions
+      transactions,
+      accessToken: tokens.accessToken || null,
+      refreshToken: tokens.refreshToken || null,
+      deviceId: tokens.deviceId || null,
+      tokenType: tokens.tokenType || 'Bearer',
+      accessTtl: tokens.accessTtl || '15m',
+      refreshDays: tokens.refreshDays || 30,
     });
   } catch (err) {
     console.error('Login error:', err);
@@ -629,13 +703,69 @@ async function handleLogin(req, res) {
   }
 }
 
-// Register endpoints
-app.post('/api/auth/register', handleRegister);
-app.post('/api/register', handleRegister);
+// Register endpoints (stricter rate limit)
+app.post('/api/auth/register', authLimiter, handleRegister);
+app.post('/api/register', authLimiter, handleRegister);
 
-// Login endpoints
-app.post('/api/auth/login', handleLogin);
-app.post('/api/login', handleLogin);
+// Login endpoints (stricter rate limit)
+app.post('/api/auth/login', authLimiter, handleLogin);
+app.post('/api/login', authLimiter, handleLogin);
+
+/**
+ * Silent auto-notify Admin on WhatsApp (registration / pending approval).
+ * Never returns a wa.me compose link — no "send type" UI.
+ */
+app.post('/api/whatsapp/notify-admin', async (req, res) => {
+  try {
+    const body = req.body || {};
+    let user = {
+      id: body.userId || body.id || null,
+      name: body.name || body.fullName || body.username || 'User',
+      username: body.username || body.name || 'User',
+      email: body.email || 'N/A',
+      phone: body.phone || 'N/A',
+      role: body.role || 'client',
+    };
+
+    if (body.userId || body.email || body.identifier) {
+      try {
+        const key = body.userId || body.email || body.identifier;
+        const [rows] = await pool.query(
+          `SELECT id, name, email, phone, role, status FROM users
+           WHERE id = ? OR email = ? OR name = ? LIMIT 1`,
+          [key, String(key).toLowerCase(), key]
+        );
+        if (rows?.[0]) {
+          user = { ...user, ...rows[0], username: rows[0].name };
+        }
+      } catch (_) {
+        /* use body payload */
+      }
+    }
+
+    const whatsapp = await notifyAdminNewRegistration(user);
+    const sent = Boolean(whatsapp?.sent);
+    return res.status(sent ? 200 : 503).json({
+      success: sent,
+      whatsappSent: sent,
+      whatsappUrl: null,
+      whatsappAutoConfigured: isAutoWhatsAppConfigured(),
+      adminWhatsApp: `+${getAdminWhatsAppPhone()}`,
+      whatsappStatus: whatsapp,
+      message: sent
+        ? 'WhatsApp sent to Admin automatically (no compose screen).'
+        : whatsapp?.hint ||
+          'Automatic WhatsApp is not configured. Set CALLMEBOT_APIKEY (or Meta/Twilio) — compose/send UI is disabled.',
+    });
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      whatsappSent: false,
+      whatsappUrl: null,
+      error: err.message,
+    });
+  }
+});
 
 async function handleLibraryGet(req, res) {
   try {
@@ -1050,7 +1180,7 @@ app.post('/api/admin/approve-user', async (req, res) => {
       stage: emailStage
     });
 
-    // 4. Auto WhatsApp to customer (phone) — or wa.me fallback for admin to open
+    // 4. Silent auto WhatsApp to customer (no compose / wa.me UI)
     let whatsapp = null;
     try {
       const [freshRows] = await pool.query(
@@ -1063,13 +1193,28 @@ app.post('/api/admin/approve-user', async (req, res) => {
       console.warn('WhatsApp approve notify note:', waErr.message);
     }
 
+    await writeAuditLog({
+      actorUserId: req.auth?.userId || null,
+      actorName: approvedBy || req.auth?.name || 'Admin',
+      actorRole: req.auth?.role || null,
+      action: `admin_${action}`,
+      targetUserId: targetUser.id,
+      targetEmail: targetUser.email,
+      meta: { emailStage, action },
+      ipAddress:
+        req.headers['x-forwarded-for']?.toString().split(',')[0]?.trim() ||
+        req.socket?.remoteAddress ||
+        null,
+    });
+
     res.json({
       success: true,
       message: defaultMsg,
       emailStatus: emailResult,
       action,
-      whatsappUrl: whatsapp?.whatsappUrl || null,
+      whatsappUrl: null,
       whatsappSent: Boolean(whatsapp?.sent),
+      whatsappAutoConfigured: isAutoWhatsAppConfigured(),
       whatsappStatus: whatsapp || null,
     });
   } catch (err) {
@@ -1134,10 +1279,10 @@ function buildApprovalStatusPayload(userRow) {
     stageLine = 'Your request is with Super Admin. Login, likes and payments stay blocked until they Activate again.';
   } else if (isSuspended) {
     statusLabel = '🚫 Suspended by Super Admin';
-    stageLine = 'Login, likes and payments are blocked. Tap “Request Reactivation” or WhatsApp Admin.';
+    stageLine = 'Login, likes and payments are blocked. Tap “Request Reactivation” or notify Admin automatically.';
   } else if (rejected) {
     statusLabel = 'Rejected';
-    stageLine = 'Your registration was rejected. Contact admin on WhatsApp to appeal.';
+    stageLine = 'Your registration was rejected. Notify Admin automatically to appeal.';
   } else if (!adminOk) {
     statusLabel = '⏳ Pending Admin Approval (Stage 1)';
     stageLine = 'Waiting for Admin to approve. After that, Super Admin must activate you.';
@@ -1152,19 +1297,6 @@ function buildApprovalStatusPayload(userRow) {
     stageLine = 'Account exists but is not fully active yet.';
   }
 
-  const waText = encodeURIComponent(
-    `Hello Admin, please approve my DobbyPay Music account.\n\n` +
-      `👤 Name: ${userRow.name || 'User'}\n` +
-      `📧 Email: ${userRow.email || 'N/A'}\n` +
-      `🆔 Username: ${userRow.name || 'N/A'}\n` +
-      `🔢 User ID: ${userRow.id}\n` +
-      `📌 Current status: ${statusLabel}\n` +
-      `✔ Admin approved: ${adminOk ? 'YES' : 'NO'}\n` +
-      `✔ Super Admin approved: ${superOk ? 'YES' : 'NO'}\n\n` +
-      `Please approve so I can log in. Thank you!`
-  );
-  const whatsappUrl = adminWa ? `https://wa.me/${adminWa}?text=${waText}` : null;
-
   const reply =
     `📋 Account status for ${userRow.email || userRow.name}:\n\n` +
     `👤 Name: ${userRow.name || '—'}\n` +
@@ -1177,7 +1309,7 @@ function buildApprovalStatusPayload(userRow) {
     `${stageLine}\n\n` +
     (canLogin
       ? 'You can close this chat and sign in with your password.'
-      : 'Tap “Send WhatsApp Intimation” below to notify Admin for approval.');
+      : 'Tap “Notify Admin automatically” below — silent send, no WhatsApp compose screen.');
 
   return {
     found: true,
@@ -1197,7 +1329,8 @@ function buildApprovalStatusPayload(userRow) {
       reactivation_requested: reactivationRequested ? 1 : 0
     },
     reply,
-    whatsappUrl,
+    whatsappUrl: null,
+    whatsappAutoConfigured: isAutoWhatsAppConfigured(),
     adminWhatsApp: adminWa ? `+${adminWa}` : null
   };
 }

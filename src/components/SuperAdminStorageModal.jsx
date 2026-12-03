@@ -61,13 +61,11 @@ export default function SuperAdminStorageModal() {
         reactivate: `🔄 Reactivated ${user.name}`
       };
       triggerToast(res.message || labels[action] || 'Done');
-      if (res.whatsappUrl && !res.whatsappSent) {
-        try {
-          window.open(res.whatsappUrl, '_blank', 'noopener,noreferrer');
-        } catch (_) {}
-        triggerToast('📱 Opening WhatsApp message for user…');
-      } else if (res.whatsappSent) {
-        triggerToast('📱 WhatsApp sent to user');
+      // Silent auto WhatsApp only — never open compose / "send type" UI
+      if (res.whatsappSent) {
+        triggerToast('📱 WhatsApp sent to user automatically');
+      } else if (res.whatsappAutoConfigured === false) {
+        triggerToast('📱 Auto WhatsApp not configured (CALLMEBOT_APIKEY / Meta / Twilio)');
       }
       await loadUsers();
       return res;
