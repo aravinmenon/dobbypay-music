@@ -45,7 +45,7 @@ async function searchPiped(base, query) {
         return {
           videoId: id,
           title: item.title || '',
-          embedUrl: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&modestbranding=1&playsinline=1`,
+          embedUrl: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1`,
           watchUrl: `https://www.youtube.com/watch?v=${id}`,
         };
       }

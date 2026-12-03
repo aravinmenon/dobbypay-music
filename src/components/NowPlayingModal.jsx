@@ -5,7 +5,7 @@ import { getConnectedBluetoothDeviceName } from '../services/bluetoothAudio';
 import {
   ChevronDown, MoreVertical, Play, Pause, SkipBack, SkipForward,
   Shuffle, Repeat, Headphones, Share2, ListMusic,
-  RotateCcw, RotateCw, Heart, Plus, Check, Layers
+  RotateCcw, RotateCw, Heart, Plus, Check, Layers, Film
 } from 'lucide-react';
 
 function formatTime(secs) {
@@ -47,7 +47,9 @@ export default function NowPlayingModal() {
     setShowNowPlaying,
     setShowLyrics,
     setShowQueue,
-    triggerToast
+    triggerToast,
+    openMusicVideo,
+    videoLoading,
   } = usePlayer();
 
   const [timerActive, setTimerActive] = useState(false);
@@ -244,6 +246,16 @@ export default function NowPlayingModal() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+          <button
+            className="spotify-np-like-btn"
+            onClick={() => openMusicVideo(currentTrack)}
+            disabled={videoLoading}
+            title="Play music video"
+            style={{ marginRight: 8 }}
+          >
+            <Film size={22} color="#ffffff" />
+          </button>
+
           {/* Like Heart Button */}
           <button
             className="spotify-np-like-btn"

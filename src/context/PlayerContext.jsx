@@ -26,6 +26,7 @@ import { recordSongPlay } from '../services/listeningAnalytics';
 import { searchSongsFromApi, fetchDirectorHitsFromApi } from '../services/musicApi';
 import { fetchAccountLibrary, saveAccountLibrary } from '../services/librarySync';
 import { savePlaybackSession, loadPlaybackSession } from '../services/playbackSession.js';
+import { findYoutubeMusicVideo } from '../services/youtubeMv.js';
 
 const PlayerContext = createContext();
 
@@ -186,6 +187,26 @@ export function PlayerProvider({ children }) {
 
   const [showVisualizer, setShowVisualizer] = useState(false);
   const [showLyrics, setShowLyrics] = useState(false);
+  const [showVideoPlayer, setShowVideoPlayer] = useState(false);
+  const [videoMeta, setVideoMeta] = useState(null);
+  const [videoPosition, setVideoPosition] = useState(
+    () => Math.max(0, Number(initialSession?.videoPosition) || 0)
+  );
+  const [videoLoading, setVideoLoading] = useState(false);
+  const mediaModeRef = useRef(initialSession?.mediaMode === 'video' ? 'video' : 'audio');
+  const videoMetaRef = useRef(null);
+  const videoPositionRef = useRef(Math.max(0, Number(initialSession?.videoPosition) || 0));
+  const pendingResumeVideoRef = useRef(
+    initialSession?.mediaMode === 'video' && initialSession?.videoId
+      ? {
+          videoId: initialSession.videoId,
+          title: initialSession.videoTitle || initialSession.track?.title || '',
+          watchUrl: `https://www.youtube.com/watch?v=${initialSession.videoId}`,
+          position: Math.max(0, Number(initialSession.videoPosition) || 0),
+          wasPlaying: Boolean(initialSession.wasPlaying),
+        }
+      : null
+  );
   const [showNowPlaying, setShowNowPlaying] = useState(false);
   const [showQueue, setShowQueue] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -662,14 +683,117 @@ export function PlayerProvider({ children }) {
     const audio = audioRef.current;
     const t = currentTrackRef.current;
     if (!t || !audio) return;
+    const inVideo = mediaModeRef.current === 'video';
     savePlaybackSession({
       track: t,
       queue: queueRef.current,
       queueIndex: queueIndexRef.current,
       position: audio.currentTime || 0,
       wasPlaying:
-        typeof wasPlayingOverride === 'boolean' ? wasPlayingOverride : !audio.paused,
+        typeof wasPlayingOverride === 'boolean'
+          ? wasPlayingOverride
+          : inVideo
+            ? true
+            : !audio.paused,
+      mediaMode: inVideo ? 'video' : 'audio',
+      videoId: videoMetaRef.current?.videoId || null,
+      videoPosition: videoPositionRef.current || 0,
+      videoTitle: videoMetaRef.current?.title || t.title || null,
     });
+  };
+
+  const persistVideoProgress = (seconds, wasPlaying = true) => {
+    const t = Number(seconds);
+    if (Number.isFinite(t) && t >= 0) {
+      videoPositionRef.current = t;
+      setVideoPosition(t);
+    }
+    mediaModeRef.current = 'video';
+    const track = currentTrackRef.current;
+    if (!track) return;
+    savePlaybackSession({
+      track,
+      queue: queueRef.current,
+      queueIndex: queueIndexRef.current,
+      position: audioRef.current?.currentTime || 0,
+      wasPlaying: Boolean(wasPlaying),
+      mediaMode: 'video',
+      videoId: videoMetaRef.current?.videoId || null,
+      videoPosition: videoPositionRef.current || 0,
+      videoTitle: videoMetaRef.current?.title || track.title || null,
+    });
+  };
+
+  const closeVideoPlayer = (opts = {}) => {
+    const resumeAudio = opts.resumeAudio !== false;
+    mediaModeRef.current = 'audio';
+    setShowVideoPlayer(false);
+    persistPlaybackNow(false);
+    if (resumeAudio && audioRef.current?.src) {
+      // Keep audio paused at last audio position — user can tap play
+      setIsPlaying(false);
+    }
+  };
+
+  const openMusicVideo = async (trackOverride = null) => {
+    const track = trackOverride || currentTrackRef.current;
+    if (!track) {
+      triggerToast('▶️ Play a song first, then open its video');
+      return;
+    }
+    setVideoLoading(true);
+    try {
+      let meta = null;
+      if (track.videoId) {
+        meta = {
+          videoId: track.videoId,
+          title: track.title,
+          embedUrl: track.embedUrl,
+          watchUrl: `https://www.youtube.com/watch?v=${track.videoId}`,
+        };
+      } else {
+        meta = await findYoutubeMusicVideo(track);
+      }
+      if (!meta?.videoId) {
+        triggerToast('🎬 No music video found for this song');
+        return;
+      }
+      // Pause audio so only video plays (same track experience)
+      try {
+        audioRef.current?.pause();
+      } catch (_) {}
+      setIsPlaying(false);
+      videoMetaRef.current = meta;
+      setVideoMeta(meta);
+      mediaModeRef.current = 'video';
+      // Resume video from saved position when same videoId
+      const sameVideo = pendingResumeVideoRef.current?.videoId === meta.videoId
+        || (loadPlaybackSession()?.videoId === meta.videoId);
+      const session = loadPlaybackSession();
+      const startPos = sameVideo
+        ? Math.max(0, Number(session?.videoPosition || videoPositionRef.current) || 0)
+        : 0;
+      videoPositionRef.current = startPos;
+      setVideoPosition(startPos);
+      setShowVideoPlayer(true);
+      setShowNowPlaying(false);
+      savePlaybackSession({
+        track,
+        queue: queueRef.current,
+        queueIndex: queueIndexRef.current,
+        position: audioRef.current?.currentTime || 0,
+        wasPlaying: true,
+        mediaMode: 'video',
+        videoId: meta.videoId,
+        videoPosition: startPos,
+        videoTitle: meta.title || track.title,
+      });
+      triggerToast('🎬 Playing music video — progress saved if you close the app');
+    } catch (err) {
+      triggerToast(`🎬 Video failed: ${err.message || 'unknown error'}`);
+    } finally {
+      setVideoLoading(false);
+    }
   };
 
   // Restore last song + seek position after app reopen (do not jump to first mock track)
@@ -731,6 +855,44 @@ export function PlayerProvider({ children }) {
       audio.src = streamUrl;
       audio.load();
     } catch (_) {}
+
+    // If last session was music video, restore video overlay (same as song resume)
+    const pendingVideo = pendingResumeVideoRef.current;
+    if (pendingVideo?.videoId) {
+      try {
+        audio.pause();
+      } catch (_) {}
+      setIsPlaying(false);
+      const meta = {
+        videoId: pendingVideo.videoId,
+        title: pendingVideo.title || track.title,
+        watchUrl: pendingVideo.watchUrl,
+      };
+      videoMetaRef.current = meta;
+      setVideoMeta(meta);
+      videoPositionRef.current = Math.max(0, Number(pendingVideo.position) || 0);
+      setVideoPosition(videoPositionRef.current);
+      mediaModeRef.current = 'video';
+      setShowVideoPlayer(true);
+      pendingResumeVideoRef.current = null;
+      // Still load audio under the hood so switching back to song works
+      try {
+        audio.src = streamUrl;
+        audio.load();
+        if (targetPos > 0) {
+          audio.addEventListener(
+            'loadedmetadata',
+            () => {
+              try {
+                audio.currentTime = Math.min(targetPos, Math.max(0, (audio.duration || targetPos) - 0.35));
+              } catch (_) {}
+            },
+            { once: true }
+          );
+        }
+      } catch (_) {}
+      return;
+    }
 
     if (audio.readyState >= 1) {
       applySeekAndMaybePlay();
@@ -2302,6 +2464,13 @@ const toggleLosslessMode = () => {
         setShowLyrics,
         showNowPlaying,
         setShowNowPlaying,
+        showVideoPlayer,
+        videoMeta,
+        videoPosition,
+        videoLoading,
+        openMusicVideo,
+        closeVideoPlayer,
+        persistVideoProgress,
         analyserRef,
         playTrack,
         playAllSongs,

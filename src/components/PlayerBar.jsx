@@ -4,7 +4,7 @@ import { getSongCoverUrl } from '../services/phoneStorage';
 import {
   Play, Pause, Square, SkipBack, SkipForward, Shuffle, Repeat,
   Heart, Volume2, VolumeX, Mic2, Activity, Zap, Headphones, CheckCircle2,
-  RotateCcw, RotateCw, Check, ListMusic
+  RotateCcw, RotateCw, Check, ListMusic, Film
 } from 'lucide-react';
 
 function formatTime(secs) {
@@ -47,6 +47,9 @@ export default function PlayerBar() {
     setShowQueue,
     openTipModal,
     songCoverVersion,
+    openMusicVideo,
+    videoLoading,
+    showVideoPlayer,
   } = usePlayer();
 
   const [miniFeedback, setMiniFeedback] = useState(null);
@@ -131,6 +134,23 @@ export default function PlayerBar() {
 
         {/* Right Actions: Heart Like Button & Play / Pause Button in crisp white */}
         <div className="spotify-floating-actions" onClick={(e) => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <button
+            onClick={() => openMusicVideo(currentTrack)}
+            disabled={videoLoading}
+            style={{
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              padding: '6px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: videoLoading ? 0.5 : 1,
+            }}
+            title="Play music video"
+          >
+            <Film size={20} color="#ffffff" />
+          </button>
           <button
             onClick={() => toggleLike(currentTrack.id, currentTrack)}
             style={{
@@ -298,6 +318,15 @@ export default function PlayerBar() {
 
         {/* Right Tools & Volume */}
         <div className="player-right hide-mobile">
+          <button
+            className={`control-btn ${showVideoPlayer ? 'active' : ''}`}
+            onClick={() => openMusicVideo()}
+            disabled={!currentTrack || videoLoading}
+            title="Play music video (resumes after close)"
+          >
+            <Film size={18} />
+          </button>
+
           <button
             className={`control-btn ${showLyrics ? 'active' : ''}`}
             onClick={() => setShowLyrics(!showLyrics)}

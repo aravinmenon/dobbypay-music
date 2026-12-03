@@ -21,6 +21,7 @@ import DobbyAuthModal from './components/DobbyAuthModal';
 import DobbyPayToast from './components/DobbyPayToast';
 import BottomNav from './components/BottomNav';
 import NowPlayingModal from './components/NowPlayingModal';
+import VideoPlayerModal from './components/VideoPlayerModal';
 import SuperAdminStorageModal from './components/SuperAdminStorageModal';
 import AdminPanel from './components/AdminPanel';
 import ThemeSettingsModal from './components/ThemeSettingsModal';
@@ -75,6 +76,7 @@ function MainLayout() {
         <LyricsModal />
         <AudioVisualizer />
         <NowPlayingModal />
+        <VideoPlayerModal />
         <QueueSheet />
         <ThemeSettingsModal />
         <DobbyPayTipModal />

@@ -23,6 +23,9 @@ const TRACK_FIELDS = [
   'provider',
   'quality',
   'color',
+  'videoId',
+  'videoUrl',
+  'embedUrl',
 ];
 
 function slimTrack(track) {
@@ -32,7 +35,7 @@ function slimTrack(track) {
     if (track[key] !== undefined && track[key] !== null) out[key] = track[key];
   }
   if (!out.id && !out.title) return null;
-  if (!out.audioUrl && !out.id) return null;
+  if (!out.audioUrl && !out.videoId && !out.embedUrl && !out.id) return null;
   return out;
 }
 
@@ -47,18 +50,29 @@ export function savePlaybackSession({
   queueIndex = 0,
   position = 0,
   wasPlaying = false,
+  mediaMode = 'audio',
+  videoId = null,
+  videoPosition = 0,
+  videoTitle = null,
 } = {}) {
   if (typeof window === 'undefined') return false;
   const slim = slimTrack(track);
   if (!slim) return false;
   const pos = Number(position);
   const safePos = Number.isFinite(pos) && pos > 0 ? pos : 0;
+  const vPos = Number(videoPosition);
+  const safeVideoPos = Number.isFinite(vPos) && vPos > 0 ? vPos : 0;
+  const mode = mediaMode === 'video' ? 'video' : 'audio';
   const payload = {
     track: slim,
     queue: slimQueue(queue),
     queueIndex: Math.max(0, Number(queueIndex) || 0),
     position: safePos,
     wasPlaying: Boolean(wasPlaying),
+    mediaMode: mode,
+    videoId: videoId || slim.videoId || null,
+    videoPosition: safeVideoPos,
+    videoTitle: videoTitle || null,
     savedAt: Date.now(),
   };
   try {
@@ -83,6 +97,10 @@ export function loadPlaybackSession() {
       queueIndex: Math.max(0, Number(data.queueIndex) || 0),
       position: Math.max(0, Number(data.position) || 0),
       wasPlaying: Boolean(data.wasPlaying),
+      mediaMode: data.mediaMode === 'video' ? 'video' : 'audio',
+      videoId: data.videoId || data.track?.videoId || null,
+      videoPosition: Math.max(0, Number(data.videoPosition) || 0),
+      videoTitle: data.videoTitle || null,
       savedAt: data.savedAt || 0,
     };
   } catch (_) {
