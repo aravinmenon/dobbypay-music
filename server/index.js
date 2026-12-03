@@ -26,7 +26,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const distPath = path.join(__dirname, '..', 'dist');
 const APP_STARTED_AT = Date.now();
-const APP_VERSION = process.env.APP_VERSION || '1.1.1';
+const APP_VERSION = process.env.APP_VERSION || '1.2.0';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -77,7 +77,12 @@ app.use(cors({
 }));
 
 app.use(express.json({ limit: '1mb' }));
-app.use('/api', apiLimiter);
+// Skip rate limit for health/ping so Render deploy health checks never fail
+app.use('/api', (req, res, next) => {
+  const p = req.path || '';
+  if (p === '/health' || p === '/ping' || p === '/' || p === '') return next();
+  return apiLimiter(req, res, next);
+});
 app.use(optionalAuth);
 
 registerSaavnRoutes(app);
@@ -1667,14 +1672,37 @@ app.get('/api/admin/play-dashboard', handleListeningDashboard);
 
 // Serve Vite web build on Render (same service as /api/*)
 if (fs.existsSync(distPath)) {
-  app.use(express.static(distPath));
+  app.use(express.static(distPath, { index: false }));
+  const indexHtml = path.join(distPath, 'index.html');
   app.get(/^\/(?!api).*/, (req, res) => {
-    res.sendFile(path.join(distPath, 'index.html'));
+    res.sendFile(indexHtml, (err) => {
+      if (err) {
+        console.warn('SPA fallback note:', err.message);
+        if (!res.headersSent) res.status(404).send('Not found');
+      }
+    });
   });
 }
 
+// Keep Render deploys healthy — never crash on route errors
+app.use((err, _req, res, _next) => {
+  console.error('Express error:', err?.message || err);
+  if (res.headersSent) return;
+  res.status(err.status || 500).json({
+    success: false,
+    error: err.message || 'Server error',
+  });
+});
+
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 DobbyPay Music MySQL REST API Server running at http://0.0.0.0:${PORT}`);
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.error('unhandledRejection:', reason);
+});
+process.on('uncaughtException', (err) => {
+  console.error('uncaughtException:', err);
 });
 
 

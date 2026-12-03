@@ -10,8 +10,20 @@ services:
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
+      - key: NODE_VERSION
+        value: "20"
       - key: NODE_ENV
         value: production
+      - key: APP_VERSION
+        value: "1.2.0"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_ACCESS_TTL
+        value: "15m"
+      - key: JWT_REFRESH_DAYS
+        value: "30"
+      - key: DB_POOL_LIMIT
+        value: "3"
       - key: AUTO_APPROVE_USERS
         value: "false"
       - key: DB_SSL
