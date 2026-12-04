@@ -17,6 +17,8 @@
     "preview": "vite preview",
     "cap:sync": "vite build && cap sync android",
     "cap:apk": "vite build && cap sync android && cd android && gradlew.bat assembleDebug",
+    "publish:apk": "node scripts/publish-apk.mjs",
+    "cap:apk:publish": "npm run cap:apk && node scripts/publish-apk.mjs",
     "cap:open": "cap open android"
   },
   "dependencies": {

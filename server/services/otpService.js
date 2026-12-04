@@ -34,7 +34,7 @@ export async function issuePasswordResetOtp({ user, channel = 'email' }) {
   );
 
   const message =
-    `DobbyPay Music password reset code: ${code}\n` +
+    `Dobby Music password reset code: ${code}\n` +
     `Valid for 10 minutes. If you did not request this, ignore the message.`;
 
   const allowInlineOtp =
@@ -55,7 +55,7 @@ export async function issuePasswordResetOtp({ user, channel = 'email' }) {
       if (user.email) {
         mail = await sendCustomEmail({
           to: user.email,
-          subject: 'DobbyPay Music — Password reset code',
+          subject: 'Dobby Music — Password reset code',
           text: message,
           html: mailHtml,
         }).catch((err) => ({ success: false, error: err.message }));
@@ -72,7 +72,7 @@ export async function issuePasswordResetOtp({ user, channel = 'email' }) {
       if (!mail?.success && ownerMail && ownerMail !== String(user.email || '').toLowerCase()) {
         mail = await sendCustomEmail({
           to: ownerMail,
-          subject: `DobbyPay Music — OTP for ${user.phone || user.email || user.name}`,
+          subject: `Dobby Music — OTP for ${user.phone || user.email || user.name}`,
           text: message,
           html: mailHtml,
         }).catch((err) => ({ success: false, error: err.message }));
@@ -140,7 +140,7 @@ export async function issuePasswordResetOtp({ user, channel = 'email' }) {
 
   const mail = await sendCustomEmail({
     to: user.email,
-    subject: 'DobbyPay Music — Password reset code',
+    subject: 'Dobby Music — Password reset code',
     text: message,
     html:
       `<div style="font-family:Segoe UI,Arial,sans-serif;padding:20px;background:#0b0b0d;color:#fff;">` +

@@ -1,6 +1,6 @@
 {
   "appId": "com.dobbypay.music",
-  "appName": "Spotify",
+  "appName": "Dobby Music",
   "webDir": "dist",
   "plugins": {
     "CapacitorHttp": {

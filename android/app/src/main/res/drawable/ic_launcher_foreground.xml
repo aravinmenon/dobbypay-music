@@ -4,8 +4,8 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- White bolt in adaptive-icon safe zone (center ~66%) -->
+    <!-- White bolt centered in adaptive-icon safe zone -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M62,24 L40,58 L52,58 L46,84 L70,48 L56,48 Z" />
+        android:pathData="M62,22 L38,58 H52 L44,86 L74,46 H58 Z" />
 </vector>

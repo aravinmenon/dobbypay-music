@@ -35,7 +35,7 @@ async function chatApi(action, extra = {}) {
 }
 
 const DEFAULT_GREETING =
-  '👋 Hello! Welcome to DobbyPay Music Support.\n\nPlease type your registered email or username so I can fetch your approval status.';
+  '👋 Hello! Welcome to Dobby Music Support.\n\nPlease type your registered email or username so I can fetch your approval status.';
 
 /**
  * Auth-screen only support chat:

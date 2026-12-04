@@ -58,7 +58,7 @@ async function sendViaResend({ to, subject, html, text, fromAddress, replyTo }) 
     /kgisl\.com|office365|onmicrosoft/i.test(configuredFrom) ||
     process.env.RESEND_FORCE_ONBOARDING === 'true';
   const from = fromLooksUnverified
-    ? 'DobbyPay Music <onboarding@resend.dev>'
+    ? 'Dobby Music <onboarding@resend.dev>'
     : configuredFrom;
 
   const body = {
@@ -151,7 +151,7 @@ export async function sendCustomEmail({ to, subject, html, text }) {
   const fromAddress =
     process.env.SMTP_FROM ||
     process.env.RESEND_FROM ||
-    '"DobbyPay Music" <onboarding@resend.dev>';
+    '"Dobby Music" <onboarding@resend.dev>';
 
   // 1) Free Resend first (most reliable on Render)
   if (resendConfigured()) {
@@ -232,11 +232,11 @@ export async function sendCustomerApprovalEmail({
   const isAdminStage = stage === 'admin_approve';
   const isRejected = stage === 'admin_reject' || stage === 'super_reject';
 
-  let subject = '🎉 Your DobbyPay Music Account Has Been Approved & Activated!';
+  let subject = '🎉 Your Dobby Music Account Has Been Approved & Activated!';
   if (isAdminStage) {
-    subject = '⏳ DobbyPay Music: Registration Approved by Admin (Pending Final Activation)';
+    subject = '⏳ Dobby Music: Registration Approved by Admin (Pending Final Activation)';
   } else if (isRejected) {
-    subject = 'DobbyPay Music: Account Registration Status Update';
+    subject = 'Dobby Music: Account Registration Status Update';
   }
 
   const htmlContent = `
@@ -248,7 +248,7 @@ export async function sendCustomerApprovalEmail({
 </head>
 <body style="font-family:Segoe UI,Arial,sans-serif;background:#0b0b0d;color:#fff;padding:20px;">
   <div style="max-width:560px;margin:0 auto;background:#18181c;border-radius:16px;padding:28px;border:1px solid #333;">
-    <h1 style="margin:0 0 8px;color:#FF6B00;">DobbyPay Music</h1>
+    <h1 style="margin:0 0 8px;color:#FF6B00;">Dobby Music</h1>
     <p style="color:#d4d4d8;line-height:1.5;">Hi ${name},</p>
     ${
       isRejected
@@ -257,7 +257,7 @@ export async function sendCustomerApprovalEmail({
           ? `<p style="color:#d4d4d8;">Admin approved your registration. Waiting for Super Admin activation.</p>`
           : `<p style="color:#d4d4d8;">Your account is <strong style="color:#22c55e;">active</strong>. Sign in at <a href="${appUrl}" style="color:#FF6B00;">${appUrl}</a>.</p>`
     }
-    <p style="color:#71717a;font-size:12px;margin-top:24px;">Automated message from DobbyPay Music Cloud</p>
+    <p style="color:#71717a;font-size:12px;margin-top:24px;">Automated message from Dobby Music Cloud</p>
   </div>
 </body>
 </html>`;
@@ -265,7 +265,7 @@ export async function sendCustomerApprovalEmail({
   const result = await sendCustomEmail({
     to: toEmail,
     subject,
-    text: `Hello ${name}!\n\nYour DobbyPay Music account (${toEmail}) status was updated by ${approvedBy}.\n\n${appUrl}`,
+    text: `Hello ${name}!\n\nYour Dobby Music account (${toEmail}) status was updated by ${approvedBy}.\n\n${appUrl}`,
     html: htmlContent,
   });
 

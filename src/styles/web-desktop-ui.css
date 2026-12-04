@@ -350,30 +350,6 @@
   display: none;
 }
 
-[data-surface="web"] .sp-features-panel {
-  margin: 8px 0 28px;
-}
-
-[data-surface="web"] .sp-features-title {
-  font-family: 'Sora', sans-serif;
-  font-size: 1.55rem;
-}
-
-[data-surface="web"] .sp-features-scroll {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  overflow: visible;
-  scroll-snap-type: none;
-}
-
-[data-surface="web"] .sp-feature-card {
-  flex: none;
-  min-height: 118px;
-  background: var(--web-panel);
-  border-color: var(--web-line);
-}
-
 [data-surface="web"] .sp-quick-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
@@ -444,10 +420,6 @@
 
   [data-surface="web"] .hamburger-btn {
     display: inline-flex !important;
-  }
-
-  [data-surface="web"] .sp-features-scroll {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   [data-surface="web"] .sp-quick-grid {

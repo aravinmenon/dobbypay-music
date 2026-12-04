@@ -126,7 +126,7 @@ export default function DobbyAuthModal() {
             <DobbyPayLogo size="medium" />
           </div>
           <h2 style={{ fontSize: '1.4rem', fontWeight: 800, margin: '6px 0 2px 0', color: '#FFF' }}>
-            {isLoggedIn ? 'DobbyPay Account' : (mode === 'login' ? 'Sign In to DobbyPay' : 'Join DobbyPay & Spotify')}
+            {isLoggedIn ? 'Dobby Account' : (mode === 'login' ? 'Sign In to Dobby Music' : 'Join Dobby Music')}
           </h2>
           <p style={{ fontSize: '0.82rem', color: '#a1a1aa', margin: 0 }}>
             {isLoggedIn

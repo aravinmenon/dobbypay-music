@@ -93,7 +93,7 @@ export function buildWaMeUrl(phone, message) {
 
 export function buildRegistrationAdminMessage(user = {}) {
   return (
-    `🆕 *DobbyPay Music — New Registration*\n\n` +
+    `🆕 *Dobby Music — New Registration*\n\n` +
     `👤 Name: ${user.name || user.username || 'User'}\n` +
     `📧 Email: ${user.email || 'N/A'}\n` +
     `📱 Phone: ${user.phone || 'N/A'}\n` +
@@ -109,28 +109,28 @@ export function buildApprovalUserMessage(user = {}, stage = 'super_approve', app
   const name = user.name || user.username || 'User';
   if (stage === 'admin_approve') {
     return (
-      `✅ *DobbyPay Music*\n\n` +
+      `✅ *Dobby Music*\n\n` +
       `Hi ${name}, Admin (${approvedBy}) approved your registration.\n` +
       `Waiting for Super Admin final activation before you can log in.`
     );
   }
   if (stage === 'admin_reject' || stage === 'super_reject') {
     return (
-      `🚫 *DobbyPay Music*\n\n` +
+      `🚫 *Dobby Music*\n\n` +
       `Hi ${name}, your registration was not approved (${approvedBy}).\n` +
       `Contact support on WhatsApp if you need help.`
     );
   }
   if (stage === 'reactivate' || stage === 'super_approve' || stage === 'super_fast_approve') {
     return (
-      `🎉 *DobbyPay Music — Account Approved*\n\n` +
+      `🎉 *Dobby Music — Account Approved*\n\n` +
       `Hi ${name}, your account is now *active*.\n` +
       `You can log in here:\nhttps://dobbypay-music.onrender.com/\n\n` +
       `Approved by: ${approvedBy}`
     );
   }
   return (
-    `📢 *DobbyPay Music*\n\nHi ${name}, your account status was updated by ${approvedBy}.`
+    `📢 *Dobby Music*\n\nHi ${name}, your account status was updated by ${approvedBy}.`
   );
 }
 

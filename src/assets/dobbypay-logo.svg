@@ -1,19 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="520" height="140" viewBox="0 0 520 140" role="img" aria-label="DobbyPay">
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="140" viewBox="0 0 560 140" role="img" aria-label="Dobby Music">
   <!-- Icon: orange squircle + bolt -->
   <rect x="8" y="22" width="96" height="96" rx="22" fill="#FF6B00"/>
   <path
     d="M68 34 L42 78 H58 L50 106 L86 58 H68 Z"
     fill="#FFFFFF"
   />
-  <!-- Wordmark -->
+  <!-- Wordmark: Dobby Music -->
   <text
     x="124"
-    y="88"
+    y="92"
     font-family="Inter, Segoe UI, Arial, sans-serif"
-    font-size="64"
+    font-size="58"
     font-weight="800"
     letter-spacing="-1.2"
   >
-    <tspan fill="#FFFFFF">Dobby</tspan><tspan fill="#FF6B00">Pay</tspan>
+    <tspan fill="#FFFFFF">Dobby</tspan><tspan fill="#FF6B00"> Music</tspan>
   </text>
 </svg>

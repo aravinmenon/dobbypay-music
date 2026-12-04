@@ -49,7 +49,7 @@ export default function WebSidebar() {
     <aside className="web-sidebar" aria-label="Main navigation">
       <button type="button" className="web-sidebar-brand" onClick={() => go('home')}>
         <DobbyPayLogo size="small" />
-        <span>DobbyPay Music</span>
+        <span>Dobby Music</span>
       </button>
 
       <nav className="web-sidebar-nav">

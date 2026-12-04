@@ -3,7 +3,7 @@ import { usePlayer } from '../context/PlayerContext';
 import {
   Lock, Mail, User, Phone, ArrowRight,
   ShieldAlert, AlertCircle, CheckCircle2, LogIn, UserPlus,
-  MessageCircle, RefreshCw
+  MessageCircle, RefreshCw, Smartphone, Download
 } from 'lucide-react';
 import DobbyPayLogo from './DobbyPayLogo';
 import SupportChatWidget from './SupportChatWidget';
@@ -17,6 +17,12 @@ import {
 } from '../services/authService';
 import { applyAppSurface } from '../utils/appSurface';
 import { ensureApiAwake, startKeepAlivePing } from '../utils/coldStart';
+
+function formatApkSize(bytes) {
+  const n = Number(bytes) || 0;
+  if (n <= 0) return '';
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export default function AuthGate() {
   useEffect(() => {
@@ -47,6 +53,7 @@ export default function AuthGate() {
     try { return getApiBase(); } catch { return ''; }
   });
   const [apiWakeMsg, setApiWakeMsg] = useState(null);
+  const [apkReleases, setApkReleases] = useState({ latest: null, previous: null });
 
   useEffect(() => {
     let cancelled = false;
@@ -61,6 +68,31 @@ export default function AuthGate() {
     return () => {
       cancelled = true;
       stop();
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const endpoints = ['/api/apk/releases', '/downloads/apk-releases.json'];
+      for (const url of endpoints) {
+        try {
+          const res = await fetch(url, { cache: 'no-store' });
+          if (!res.ok) continue;
+          const data = await res.json();
+          if (cancelled) return;
+          setApkReleases({
+            latest: data.latest || data.releases?.[0] || null,
+            previous: data.previous || data.releases?.[1] || null,
+          });
+          return;
+        } catch {
+          /* try next */
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
     };
   }, []);
 
@@ -298,11 +330,46 @@ export default function AuthGate() {
       <div className="auth-gate-backdrop" aria-hidden="true">
         <div className="auth-web-hero">
           <DobbyPayLogo size="large" />
-          <p className="auth-web-hero-brand">DobbyPay Music</p>
+          <p className="auth-web-hero-brand">Dobby Music</p>
           <p className="auth-web-hero-copy">
             Stream Indian hits on a cloud Express API — resume where you left off, tip artists,
             and manage approvals from the web console.
           </p>
+          {(apkReleases.latest || apkReleases.previous) && (
+            <div className="auth-apk-panel auth-apk-panel--hero">
+              <div className="auth-apk-panel-title">
+                <Smartphone size={16} />
+                <span>Get the Android app</span>
+              </div>
+              <div className="auth-apk-actions">
+                {apkReleases.latest && (
+                  <a
+                    className="auth-apk-btn auth-apk-btn--latest"
+                    href={apkReleases.latest.latestUrl || apkReleases.latest.url}
+                    download={apkReleases.latest.file || 'dobby-music-latest.apk'}
+                  >
+                    <Download size={16} />
+                    <span>
+                      Latest {apkReleases.latest.label}
+                      {formatApkSize(apkReleases.latest.sizeBytes)
+                        ? ` · ${formatApkSize(apkReleases.latest.sizeBytes)}`
+                        : ''}
+                    </span>
+                  </a>
+                )}
+                {apkReleases.previous && (
+                  <a
+                    className="auth-apk-btn auth-apk-btn--prev"
+                    href={apkReleases.previous.url}
+                    download={apkReleases.previous.file}
+                  >
+                    <Download size={16} />
+                    <span>Previous {apkReleases.previous.label}</span>
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -311,7 +378,7 @@ export default function AuthGate() {
         <div className="auth-gate-header">
           <DobbyPayLogo size="large" />
           <h1 className="auth-gate-title">
-            {mode === 'register' ? 'Sign up for DobbyPay Music' : 'Log in to DobbyPay Music'}
+            {mode === 'register' ? 'Sign up for Dobby Music' : 'Log in to Dobby Music'}
           </h1>
         </div>
 
@@ -682,6 +749,44 @@ export default function AuthGate() {
           </form>
         )}
 
+        {(apkReleases.latest || apkReleases.previous) && (
+          <div className="auth-apk-panel">
+            <div className="auth-apk-panel-title">
+              <Smartphone size={16} />
+              <span>Download Android APK</span>
+            </div>
+            <p className="auth-apk-hint">
+              Install on your phone (enable Install unknown apps). Prefer Latest unless you need the previous build.
+            </p>
+            <div className="auth-apk-actions">
+              {apkReleases.latest && (
+                <a
+                  className="auth-apk-btn auth-apk-btn--latest"
+                  href={apkReleases.latest.latestUrl || apkReleases.latest.url}
+                  download={apkReleases.latest.file || 'dobby-music-latest.apk'}
+                >
+                  <Download size={16} />
+                  <span>
+                    Latest {apkReleases.latest.label}
+                    {formatApkSize(apkReleases.latest.sizeBytes)
+                      ? ` · ${formatApkSize(apkReleases.latest.sizeBytes)}`
+                      : ''}
+                  </span>
+                </a>
+              )}
+              {apkReleases.previous && (
+                <a
+                  className="auth-apk-btn auth-apk-btn--prev"
+                  href={apkReleases.previous.url}
+                  download={apkReleases.previous.file}
+                >
+                  <Download size={16} />
+                  <span>Previous {apkReleases.previous.label}</span>
+                </a>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Support chat only on login / registration screen */}

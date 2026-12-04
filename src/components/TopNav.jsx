@@ -181,7 +181,7 @@ export default function TopNav() {
           <button
             className="topbar-logout-btn"
             onClick={logoutUserAction}
-            title="Log Out of DobbyPay Music"
+            title="Log Out of Dobby Music"
           >
             <LogOut size={16} color="#ffffff" />
             <span className="hide-mobile">Log Out</span>

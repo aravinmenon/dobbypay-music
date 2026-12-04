@@ -4216,6 +4216,69 @@ body.in-pip-mode .spotify-floating-title {
   display: none !important;
 }
 
+.auth-apk-panel {
+  margin-top: 18px;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(255, 107, 0, 0.08);
+  border: 1px solid rgba(255, 107, 0, 0.28);
+}
+
+.auth-apk-panel--hero {
+  margin-top: 22px;
+  max-width: 420px;
+}
+
+.auth-apk-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+
+.auth-apk-hint {
+  margin: 0 0 12px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: #a1a1aa;
+}
+
+.auth-apk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.auth-apk-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.auth-apk-btn:hover {
+  transform: translateY(-1px);
+}
+
+.auth-apk-btn--latest {
+  background: #FF6B00;
+  color: #111;
+}
+
+.auth-apk-btn--prev {
+  background: #27272a;
+  color: #f4f4f5;
+  border: 1px solid #3f3f46;
+}
+
 .dobby-bonus-callout {
   display: flex;
   align-items: center;
@@ -4574,70 +4637,6 @@ body.in-pip-mode .spotify-floating-title {
   font-size: 0.68rem;
   color: #a7a7a7;
   line-height: 1.35;
-}
-
-.sp-features-panel {
-  margin: 4px 0 18px;
-}
-
-.sp-features-head {
-  margin-bottom: 10px;
-}
-
-.sp-features-title {
-  margin: 0;
-  font-size: 1.15rem;
-  font-weight: 800;
-  color: #fff;
-  letter-spacing: -0.02em;
-}
-
-.sp-features-sub {
-  margin: 4px 0 0;
-  font-size: 0.78rem;
-  color: #b3b3b3;
-}
-
-.sp-features-scroll {
-  display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  padding-bottom: 6px;
-  scroll-snap-type: x mandatory;
-  -webkit-overflow-scrolling: touch;
-}
-
-.sp-feature-card {
-  flex: 0 0 200px;
-  scroll-snap-align: start;
-  position: relative;
-  padding: 14px 14px 14px 16px;
-  border-radius: 12px;
-  background: #181818;
-  border: 1px solid #282828;
-  overflow: hidden;
-}
-
-.sp-feature-accent {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-}
-
-.sp-feature-card h3 {
-  margin: 0 0 6px;
-  font-size: 0.88rem;
-  font-weight: 800;
-  color: #fff;
-}
-
-.sp-feature-card p {
-  margin: 0;
-  font-size: 0.72rem;
-  line-height: 1.4;
-  color: #b3b3b3;
 }
 
 @media (max-width: 420px) {

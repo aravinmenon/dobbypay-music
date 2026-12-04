@@ -5,8 +5,8 @@ import logoSvg from '../assets/dobbypay-logo.svg';
 export default function DobbyPayLogo({ size = 'medium', className = '', onClick, variant = 'auto' }) {
   const isSmall = size === 'small';
   const isLarge = size === 'large';
-  const height = isSmall ? '28px' : isLarge ? '52px' : '38px';
-  // Prefer the transparent SVG mark; keep PNG for callers that need the exact raster asset.
+  const height = isSmall ? '32px' : isLarge ? '56px' : '42px';
+  // Prefer the transparent SVG mark (Dobby Music); PNG for raster callers.
   const src = variant === 'png' ? logoImg : logoSvg;
 
   return (
@@ -22,12 +22,13 @@ export default function DobbyPayLogo({ size = 'medium', className = '', onClick,
     >
       <img
         src={src}
-        alt="DobbyPay Music"
+        alt="Dobby Music"
         style={{
           height,
           width: 'auto',
+          maxWidth: isLarge ? '280px' : isSmall ? '150px' : '200px',
           objectFit: 'contain',
-          filter: 'drop-shadow(0 2px 8px rgba(255, 107, 0, 0.3))',
+          filter: 'drop-shadow(0 2px 8px rgba(255, 107, 0, 0.28))',
         }}
       />
     </div>

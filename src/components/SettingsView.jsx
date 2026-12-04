@@ -496,7 +496,7 @@ export default function SettingsView() {
             </strong>
             <span>
               {isLoggedIn
-                ? 'Sign out of DobbyPay Music and return to the login screen'
+                ? 'Sign out of Dobby Music and return to the login screen'
                 : 'Leave guest mode and return to the login screen'}
             </span>
           </div>

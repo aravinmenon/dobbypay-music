@@ -108,7 +108,7 @@ app.get(['/api', '/api/'], (_req, res) => {
   res.json({
     success: true,
     status: true,
-    name: 'DobbyPay Music Express API',
+    name: 'Dobby Music Express API',
     version: APP_VERSION,
     uptimeSec: Math.floor((Date.now() - APP_STARTED_AT) / 1000),
     web: 'https://dobbypay-music.onrender.com/',
@@ -192,6 +192,27 @@ app.get('/api/email/status', (_req, res) => {
   });
 });
 
+/** Android APK release list (latest + previous) for login-page downloads. */
+app.get('/api/apk/releases', (_req, res) => {
+  const candidates = [
+    path.join(distPath, 'downloads', 'apk-releases.json'),
+    path.join(__dirname, '..', 'public', 'downloads', 'apk-releases.json'),
+  ];
+  for (const file of candidates) {
+    if (!fs.existsSync(file)) continue;
+    try {
+      const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+      return res.json({ success: true, ...data });
+    } catch (err) {
+      return res.status(500).json({ success: false, error: err.message });
+    }
+  }
+  return res.status(404).json({
+    success: false,
+    error: 'No APK releases published yet. Run npm run cap:apk && npm run publish:apk',
+  });
+});
+
 /** Dev/admin test: POST { to, subject?, text? } */
 app.post('/api/email/test-send', authLimiter, async (req, res) => {
   try {
@@ -201,9 +222,9 @@ app.post('/api/email/test-send', authLimiter, async (req, res) => {
     }
     const result = await sendCustomEmail({
       to,
-      subject: String(req.body?.subject || 'DobbyPay Music — test email').trim(),
+      subject: String(req.body?.subject || 'Dobby Music — test email').trim(),
       text: String(req.body?.text || `Test OK at ${new Date().toISOString()}`),
-      html: `<p>DobbyPay Music email test ✅</p><p>${new Date().toISOString()}</p>`,
+      html: `<p>Dobby Music email test ✅</p><p>${new Date().toISOString()}</p>`,
     });
     return res.status(result.success ? 200 : 503).json(result);
   } catch (err) {
@@ -220,7 +241,7 @@ app.post('/api/whatsapp/test-send', authLimiter, async (req, res) => {
     }
     const message =
       String(req.body?.message || '').trim() ||
-      `DobbyPay Music test ✅ ${new Date().toISOString()}`;
+      `Dobby Music test ✅ ${new Date().toISOString()}`;
     const result = await notifyWhatsApp({
       toPhone: phone,
       message,
@@ -670,7 +691,7 @@ async function handleLogin(req, res) {
         success: false,
         status: false,
         notApproved: true,
-        error: 'Account Pending Admin / Super Admin Approval. Your account must be approved before you can access DobbyPay Music.',
+        error: 'Account Pending Admin / Super Admin Approval. Your account must be approved before you can access Dobby Music.',
         user: {
           id: userRow.id,
           name: userRow.name,
@@ -909,7 +930,7 @@ app.all(['/backend/api/api.php', '/api.php', '/backend/api'], async (req, res) =
   res.json({
     status: true,
     success: true,
-    message: 'DobbyPay Music API is online and fully functional!',
+    message: 'Dobby Music API is online and fully functional!',
     server: req.headers.host || 'localhost:5000',
     endpoints: {
       login: 'POST ?action=login or /api/auth/login',
@@ -1291,7 +1312,7 @@ app.post('/api/admin/approve-user', async (req, res) => {
 
 // ─── Support Chat (login / register screen only) ──────────────
 const AUTH_CHAT_GREETING =
-  '👋 Hello! Welcome to DobbyPay Music Support.\n\nPlease type your registered email or username so I can fetch your approval status.';
+  '👋 Hello! Welcome to Dobby Music Support.\n\nPlease type your registered email or username so I can fetch your approval status.';
 
 function extractLookupIdentifier(raw) {
   const text = String(raw || '').trim();
@@ -1731,11 +1752,41 @@ app.post('/api/play/record', handleRecordPlay);
 app.get('/api/admin/listening-dashboard', handleListeningDashboard);
 app.get('/api/admin/play-dashboard', handleListeningDashboard);
 
+/** Serve Android APK downloads with correct MIME + attachment headers. */
+function sendApkFile(res, filePath, downloadName) {
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({ success: false, error: 'APK not found' });
+  }
+  res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+  res.setHeader('Content-Disposition', `attachment; filename="${downloadName}"`);
+  return res.sendFile(path.resolve(filePath));
+}
+
+app.get('/downloads/:fileName', (req, res) => {
+  const fileName = path.basename(String(req.params.fileName || ''));
+  if (!/^dobby-music[-a-zA-Z0-9.]+\.apk$/.test(fileName) && fileName !== 'apk-releases.json') {
+    return res.status(400).json({ success: false, error: 'Invalid download name' });
+  }
+  const candidates = [
+    path.join(distPath, 'downloads', fileName),
+    path.join(__dirname, '..', 'public', 'downloads', fileName),
+  ];
+  const filePath = candidates.find((p) => fs.existsSync(p));
+  if (!filePath) {
+    return res.status(404).json({ success: false, error: 'File not found' });
+  }
+  if (fileName.endsWith('.json')) {
+    res.type('application/json');
+    return res.sendFile(path.resolve(filePath));
+  }
+  return sendApkFile(res, filePath, fileName);
+});
+
 // Serve Vite web build on Render (same service as /api/*)
 if (fs.existsSync(distPath)) {
   app.use(express.static(distPath, { index: false }));
   const indexHtml = path.join(distPath, 'index.html');
-  app.get(/^\/(?!api).*/, (req, res) => {
+  app.get(/^\/(?!api|downloads).*/, (req, res) => {
     res.sendFile(indexHtml, (err) => {
       if (err) {
         console.warn('SPA fallback note:', err.message);
@@ -1756,7 +1807,7 @@ app.use((err, _req, res, _next) => {
 });
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`🚀 DobbyPay Music MySQL REST API Server running at http://0.0.0.0:${PORT}`);
+  console.log(`🚀 Dobby Music MySQL REST API Server running at http://0.0.0.0:${PORT}`);
 });
 
 process.on('unhandledRejection', (reason) => {
