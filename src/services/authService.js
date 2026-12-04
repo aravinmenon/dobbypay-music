@@ -560,6 +560,8 @@ export async function forgotPassword({ identifier, channel = 'email' }) {
   if (!res.ok || data.success === false) {
     const err = new Error(data.error || 'Could not send OTP');
     err.debugCode = data.debugCode;
+    err.resetIdentifier = data.resetIdentifier;
+    err.channel = data.channel;
     throw err;
   }
   return { success: true, ...data };

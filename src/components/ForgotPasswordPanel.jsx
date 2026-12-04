@@ -1,16 +1,25 @@
 import React, { useState } from 'react';
-import { KeyRound, Mail, MessageCircle, ShieldCheck, X } from 'lucide-react';
+import { KeyRound, Mail, MessageCircle, Phone, ShieldCheck, X } from 'lucide-react';
 import { forgotPassword, resetPasswordWithOtp } from '../services/authService';
 
 function digitsOnly(value) {
   return String(value || '').replace(/\D/g, '');
 }
 
+function normalizeMobileInput(value) {
+  const digits = digitsOnly(value);
+  // Keep country code if pasted (e.g. 91XXXXXXXXXX); otherwise cap at 10 local digits
+  if (digits.length > 10 && digits.startsWith('91')) {
+    return digits.slice(0, 12);
+  }
+  return digits.slice(0, 15);
+}
+
 export default function ForgotPasswordPanel({ onBack, triggerToast }) {
   const [step, setStep] = useState('request'); // request | reset
   const [identifier, setIdentifier] = useState('');
   const [resetIdentifier, setResetIdentifier] = useState('');
-  const [channel, setChannel] = useState('email');
+  const [channel, setChannel] = useState('whatsapp');
   const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -81,12 +90,15 @@ export default function ForgotPasswordPanel({ onBack, triggerToast }) {
       setError(err.message || 'Could not send OTP');
       if (err.debugCode) {
         setCode(String(err.debugCode));
-        setResetIdentifier(trimmed.toLowerCase());
+        setResetIdentifier(
+          err.resetIdentifier ||
+            (channel === 'whatsapp' ? digitsOnly(trimmed) : trimmed.toLowerCase())
+        );
         setStep('reset');
         setInfo(
           channel === 'whatsapp'
-            ? 'WhatsApp delivery failed — use the code shown below (temporary fallback).'
-            : 'Mail delivery failed — use the code shown below (temporary fallback).'
+            ? 'WhatsApp delivery failed — use the OTP code filled in below (temporary fallback).'
+            : 'Mail delivery failed — use the OTP code filled in below (temporary fallback).'
         );
       }
     } finally {
@@ -141,21 +153,12 @@ export default function ForgotPasswordPanel({ onBack, triggerToast }) {
         <KeyRound size={18} /> Reset password
       </h3>
       <p style={{ margin: '0 0 12px', fontSize: '0.82rem', opacity: 0.8 }}>
-        Get a one-time code by email or WhatsApp, then set a new password.
+        Enter your registered mobile number or email, get a one-time code, then set a new password.
       </p>
 
       {step === 'request' ? (
         <form onSubmit={requestOtp} style={{ display: 'grid', gap: 10 }}>
-          <div style={{ display: 'flex', gap: 8 }} role="tablist" aria-label="OTP delivery">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={channel === 'email'}
-              className={channel === 'email' ? 'auth-gate-tab active' : 'auth-gate-tab'}
-              onClick={() => switchChannel('email')}
-            >
-              <Mail size={14} /> Email
-            </button>
+          <div className="auth-gate-tabs" role="tablist" aria-label="OTP delivery" style={{ marginBottom: 4 }}>
             <button
               type="button"
               role="tab"
@@ -165,37 +168,73 @@ export default function ForgotPasswordPanel({ onBack, triggerToast }) {
             >
               <MessageCircle size={14} /> WhatsApp
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={channel === 'email'}
+              className={channel === 'email' ? 'auth-gate-tab active' : 'auth-gate-tab'}
+              onClick={() => switchChannel('email')}
+            >
+              <Mail size={14} /> Email
+            </button>
           </div>
 
           {channel === 'whatsapp' ? (
-            <label style={{ fontSize: '0.8rem' }}>
+            <label className="form-group" style={{ margin: 0 }}>
               Mobile number
-              <input
-                required
-                type="tel"
-                inputMode="numeric"
-                autoComplete="tel"
-                enterKeyHint="send"
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="10-digit mobile number"
-                style={{ width: '100%', marginTop: 4 }}
-              />
+              <div className="input-with-icon" style={{ marginTop: 4 }}>
+                <Phone size={16} className="input-icon" aria-hidden />
+                <span
+                  style={{
+                    position: 'absolute',
+                    left: 36,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: '#a1a1aa',
+                    fontSize: '0.9rem',
+                    fontWeight: 600,
+                    pointerEvents: 'none',
+                  }}
+                >
+                  +91
+                </span>
+                <input
+                  key="wa-phone"
+                  required
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel"
+                  enterKeyHint="send"
+                  maxLength={15}
+                  value={identifier}
+                  onChange={(e) => setIdentifier(normalizeMobileInput(e.target.value))}
+                  placeholder="10-digit mobile number"
+                  aria-label="Mobile number"
+                  style={{ paddingLeft: 72 }}
+                />
+              </div>
+              <span style={{ display: 'block', marginTop: 6, fontSize: '0.72rem', opacity: 0.7 }}>
+                Use the phone number saved on your account. OTP is sent on WhatsApp.
+              </span>
             </label>
           ) : (
-            <label style={{ fontSize: '0.8rem' }}>
+            <label className="form-group" style={{ margin: 0 }}>
               Email or username
-              <input
-                required
-                type="text"
-                inputMode="email"
-                autoComplete="username"
-                enterKeyHint="send"
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="name@domain.com"
-                style={{ width: '100%', marginTop: 4 }}
-              />
+              <div className="input-with-icon" style={{ marginTop: 4 }}>
+                <Mail size={16} className="input-icon" aria-hidden />
+                <input
+                  key="email-ident"
+                  required
+                  type="text"
+                  inputMode="email"
+                  autoComplete="username"
+                  enterKeyHint="send"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder="name@domain.com"
+                  aria-label="Email or username"
+                />
+              </div>
             </label>
           )}
 
