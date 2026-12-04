@@ -1,16 +1,26 @@
 /**
  * WhatsApp notifications (silent server send — no compose UI).
  *
- * Free / low-cost providers (first match wins):
- * 1) Green API (free developer instance) — GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE
- *    Sign up: https://green-api.com/en/docs/before-start/
- * 2) UltraMsg (free trial instance) — ULTRAMSG_INSTANCE_ID + ULTRAMSG_TOKEN
- *    Sign up: https://ultramsg.com/
- * 3) Meta WhatsApp Cloud API (1000 free convos/mo) — WHATSAPP_TOKEN + WHATSAPP_PHONE_NUMBER_ID
- * 4) Twilio WhatsApp — TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_WHATSAPP_FROM
- * 5) CallMeBot (admin phone only) — CALLMEBOT_APIKEY
+ * Free dual stack (both can be configured; order is fixed):
+ * 1) Green API FIRST — any user phone (OTP / approvals)
+ *    GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE
+ *    https://green-api.com/en/docs/before-start/
+ * 2) CallMeBot FALLBACK — only the phone that activated the bot
+ *    CALLMEBOT_APIKEY (+ optional CALLMEBOT_PHONE / ADMIN_WHATSAPP)
  *    Activate: save +34 644 59 77 18 → WhatsApp “I allow callmebot to send me messages”
+ *
+ * Optional paid/trial providers after that:
+ * 3) UltraMsg  4) Meta Cloud  5) Twilio
  */
+
+/** Send priority — Green API is always attempted before CallMeBot. */
+export const WHATSAPP_PROVIDER_PRIORITY = [
+  'green_api',
+  'callmebot',
+  'ultramsg',
+  'meta_cloud',
+  'twilio',
+];
 
 /** True when at least one silent WhatsApp API provider is configured. */
 export function isAutoWhatsAppConfigured() {
@@ -18,30 +28,40 @@ export function isAutoWhatsAppConfigured() {
 }
 
 export function getConfiguredProviders() {
-  const list = [];
+  const available = new Set();
   if (process.env.GREEN_API_ID_INSTANCE && process.env.GREEN_API_TOKEN_INSTANCE) {
-    list.push('green_api');
+    available.add('green_api');
+  }
+  if (process.env.CALLMEBOT_APIKEY) {
+    available.add('callmebot');
   }
   if (process.env.ULTRAMSG_INSTANCE_ID && process.env.ULTRAMSG_TOKEN) {
-    list.push('ultramsg');
+    available.add('ultramsg');
   }
   if (
     (process.env.WHATSAPP_TOKEN || process.env.WHATSAPP_CLOUD_TOKEN) &&
     process.env.WHATSAPP_PHONE_NUMBER_ID
   ) {
-    list.push('meta_cloud');
+    available.add('meta_cloud');
   }
   if (
     process.env.TWILIO_ACCOUNT_SID &&
     process.env.TWILIO_AUTH_TOKEN &&
     process.env.TWILIO_WHATSAPP_FROM
   ) {
-    list.push('twilio');
+    available.add('twilio');
   }
-  if (process.env.CALLMEBOT_APIKEY) {
-    list.push('callmebot');
-  }
-  return list;
+  return WHATSAPP_PROVIDER_PRIORITY.filter((name) => available.has(name));
+}
+
+/** Phone that CallMeBot is allowed to message (activation phone). */
+export function getCallMeBotPhone() {
+  return normalizeWhatsAppPhone(
+    process.env.CALLMEBOT_PHONE ||
+      process.env.ADMIN_WHATSAPP ||
+      process.env.SUPER_ADMIN_WHATSAPP ||
+      '+919597072006'
+  );
 }
 
 function digitsOnly(value) {
@@ -257,11 +277,20 @@ async function sendViaCallMeBot(toPhone, message) {
 
 function setupHint() {
   return (
-    'Free multi-user WhatsApp: create a Green API instance (https://green-api.com) and set ' +
-    'GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE on Render. ' +
-    'Or UltraMsg: ULTRAMSG_INSTANCE_ID + ULTRAMSG_TOKEN. ' +
-    'CallMeBot (CALLMEBOT_APIKEY) only notifies the admin phone that activated the bot.'
+    'WhatsApp auto-send (Green API first, then CallMeBot): ' +
+    '1) Green API — set GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE (https://green-api.com, scan QR). ' +
+    '2) CallMeBot fallback — set CALLMEBOT_APIKEY (and CALLMEBOT_PHONE / ADMIN_WHATSAPP=+919597072006). ' +
+    'Activate CallMeBot: WhatsApp +34 644 59 77 18 → “I allow callmebot to send me messages”.'
   );
+}
+
+function canUseCallMeBotForPhone(toPhone) {
+  if (!process.env.CALLMEBOT_APIKEY) return false;
+  const allowed = getCallMeBotPhone();
+  const target = normalizeWhatsAppPhone(toPhone);
+  // If no allow-list phone resolved, still try (CallMeBot will reject mismatches).
+  if (!allowed) return true;
+  return target === allowed || target.endsWith(allowed.slice(-10));
 }
 
 /**
@@ -309,11 +338,25 @@ export async function notifyWhatsApp({ toPhone, message, label = 'notify' }) {
   };
 
   try {
+    // 1) Green API first (any recipient)
     const green = await trySend(sendViaGreenApi, 'green_api');
     if (green) {
       console.log(`📱 WhatsApp [${label}] sent via Green API → ${phone}`);
       return okResult(green, message);
     }
+
+    // 2) CallMeBot fallback (activation phone only — e.g. 9597072006)
+    if (canUseCallMeBotForPhone(phone)) {
+      const bot = await trySend(sendViaCallMeBot, 'callmebot');
+      if (bot) {
+        console.log(`📱 WhatsApp [${label}] sent via CallMeBot → ${phone}`);
+        return okResult(bot, message);
+      }
+    } else if (process.env.CALLMEBOT_APIKEY) {
+      errors.push('callmebot: skipped (recipient is not CALLMEBOT_PHONE / ADMIN_WHATSAPP)');
+    }
+
+    // Optional providers
     const ultra = await trySend(sendViaUltraMsg, 'ultramsg');
     if (ultra) {
       console.log(`📱 WhatsApp [${label}] sent via UltraMsg → ${phone}`);
@@ -328,11 +371,6 @@ export async function notifyWhatsApp({ toPhone, message, label = 'notify' }) {
     if (twilio) {
       console.log(`📱 WhatsApp [${label}] sent via Twilio → ${phone}`);
       return okResult(twilio, message);
-    }
-    const bot = await trySend(sendViaCallMeBot, 'callmebot');
-    if (bot) {
-      console.log(`📱 WhatsApp [${label}] sent via CallMeBot → ${phone}`);
-      return okResult(bot, message);
     }
   } catch (err) {
     console.warn(`📱 WhatsApp [${label}] API send failed:`, err.message);

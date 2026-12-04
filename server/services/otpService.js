@@ -80,10 +80,10 @@ export async function issuePasswordResetOtp({ user, channel = 'email' }) {
         success: false,
         channel: 'whatsapp',
         error: notConfigured
-          ? 'WhatsApp auto-send is not connected. Add GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE on Render (create free instance at green-api.com, scan QR with WhatsApp once). Until then use the on-screen OTP code.'
+          ? 'WhatsApp auto-send is not connected. Add Green API first (GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE, scan QR) and optionally CallMeBot fallback (CALLMEBOT_APIKEY + CALLMEBOT_PHONE=+919597072006) on Render. Until then use the on-screen OTP code.'
           : wa?.hint ||
             wa?.errors?.join('; ') ||
-            'WhatsApp OTP delivery failed. Configure free Green API on Render and scan the instance QR.',
+            'WhatsApp OTP delivery failed. Green API is tried first; CallMeBot is the fallback for the admin phone.',
         whatsappStatus: wa,
         whatsappConfigured: !notConfigured,
         ...(allowInlineOtp ? { debugCode: code } : {}),

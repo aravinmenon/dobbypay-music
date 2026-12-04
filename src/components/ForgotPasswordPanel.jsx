@@ -247,9 +247,10 @@ export default function ForgotPasswordPanel({ onBack, triggerToast }) {
                     lineHeight: 1.4,
                   }}
                 >
-                  WhatsApp gateway is not connected on the server yet (no Green API / CallMeBot keys).
-                  OTP will show on-screen or go to email until you add GREEN_API_ID_INSTANCE +
-                  GREEN_API_TOKEN_INSTANCE on Render and authorize the QR once.
+                  WhatsApp gateway not connected. Configure both on Render — Green API first
+                  (GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE, scan QR), then CallMeBot
+                  fallback (CALLMEBOT_APIKEY + CALLMEBOT_PHONE=+919597072006). Until then OTP
+                  shows on-screen.
                 </span>
               )}
             </label>

@@ -170,11 +170,14 @@ app.get('/api/whatsapp/status', (_req, res) => {
     success: true,
     autoConfigured: isAutoWhatsAppConfigured(),
     providers,
+    priority: ['green_api', 'callmebot', 'ultramsg', 'meta_cloud', 'twilio'],
+    greenApiFirst: true,
+    callMeBotFallback: true,
     adminWhatsApp: `+${getAdminWhatsAppPhone()}`,
     mode: providers.length ? 'auto_send' : 'auto_unavailable',
     hint: providers.length
-      ? `Messages send via: ${providers.join(', ')}`
-      : 'Free setup: Green API → GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE (https://green-api.com). CallMeBot only reaches your admin phone.',
+      ? `Messages send via (priority order): ${providers.join(' → ')}`
+      : 'Set BOTH free providers on Render: (1) GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE first, (2) CALLMEBOT_APIKEY fallback for admin phone. Green API is always tried first.',
   });
 });
 
