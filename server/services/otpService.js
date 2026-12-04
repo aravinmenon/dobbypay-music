@@ -37,6 +37,11 @@ export async function issuePasswordResetOtp({ user, channel = 'email' }) {
     `DobbyPay Music password reset code: ${code}\n` +
     `Valid for 10 minutes. If you did not request this, ignore the message.`;
 
+  const allowInlineOtp =
+    process.env.OTP_DEBUG === 'true' ||
+    process.env.OTP_INLINE_ON_MAIL_FAIL === 'true' ||
+    process.env.NODE_ENV !== 'production';
+
   if (deliveryChannel === 'whatsapp') {
     const wa = await notifyWhatsApp({
       toPhone: user.phone,
@@ -45,20 +50,40 @@ export async function issuePasswordResetOtp({ user, channel = 'email' }) {
     });
     if (!wa.sent) {
       // Fall back to email if WhatsApp auto-send unavailable
-      await sendCustomEmail({
-        to: user.email,
-        subject: 'DobbyPay Music — Password reset code',
-        text: message,
-        html: `<p>Your password reset code is <strong>${code}</strong>.</p><p>Valid for 10 minutes.</p>`,
-      }).catch(() => null);
+      let mail = null;
+      if (user.email) {
+        mail = await sendCustomEmail({
+          to: user.email,
+          subject: 'DobbyPay Music — Password reset code',
+          text: message,
+          html: `<p>Your password reset code is <strong>${code}</strong>.</p><p>Valid for 10 minutes.</p>`,
+        }).catch((err) => ({ success: false, error: err.message }));
+      }
+
+      if (mail?.success) {
+        return {
+          success: true,
+          channel: 'email',
+          expiresInSec: 600,
+          message:
+            'WhatsApp send unavailable — OTP emailed instead. ' +
+            (wa?.hint ||
+              'Set GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE (authorize QR once) for WhatsApp OTP.'),
+          whatsappStatus: wa,
+          provider: mail.provider,
+          ...(allowInlineOtp ? { debugCode: code } : {}),
+        };
+      }
+
       return {
-        success: true,
-        channel: 'email',
-        expiresInSec: 600,
-        message:
+        success: false,
+        channel: 'whatsapp',
+        error:
           wa?.hint ||
-          'OTP sent by email (WhatsApp not configured). Add GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE for free WhatsApp OTP.',
+          wa?.errors?.join('; ') ||
+          'WhatsApp OTP delivery failed. Configure free Green API on Render and scan the instance QR.',
         whatsappStatus: wa,
+        ...(allowInlineOtp ? { debugCode: code } : {}),
       };
     }
     return {
@@ -89,11 +114,6 @@ export async function issuePasswordResetOtp({ user, channel = 'email' }) {
       `<p style="color:#a1a1aa;">Valid for 10 minutes. If you did not request this, ignore the email.</p>` +
       `</div>`,
   }).catch((err) => ({ success: false, error: err.message }));
-
-  const allowInlineOtp =
-    process.env.OTP_DEBUG === 'true' ||
-    process.env.OTP_INLINE_ON_MAIL_FAIL === 'true' ||
-    process.env.NODE_ENV !== 'production';
 
   if (mail && mail.success === false) {
     console.warn('OTP email failed:', mail.error || '', '→', user.email);

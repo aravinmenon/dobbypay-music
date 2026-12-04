@@ -54,7 +54,12 @@ export default function ForgotPasswordPanel({ onBack, triggerToast }) {
       setResetIdentifier(nextIdent);
       if (res.debugCode) {
         setCode(String(res.debugCode));
-        setInfo(`${res.message || 'OTP ready.'} (code shown because mail delivery is in debug/fallback mode)`);
+        setInfo(
+          res.message ||
+            (channel === 'whatsapp'
+              ? 'WhatsApp delivery unavailable — use the OTP shown below (or check email).'
+              : 'OTP ready — code shown because mail delivery is in fallback mode.')
+        );
       } else {
         setInfo(
           res.message ||
@@ -63,7 +68,14 @@ export default function ForgotPasswordPanel({ onBack, triggerToast }) {
               : 'If that account exists, an OTP was sent by email.')
         );
       }
-      toast(channel === 'whatsapp' ? '📱 OTP sent to WhatsApp' : '📧 OTP sent to email');
+      const deliveredViaEmail = String(res.channel || channel).toLowerCase() === 'email';
+      toast(
+        channel === 'whatsapp' && !deliveredViaEmail
+          ? '📱 OTP sent to WhatsApp'
+          : channel === 'whatsapp' && deliveredViaEmail
+            ? '📧 WhatsApp unavailable — OTP emailed'
+            : '📧 OTP sent to email'
+      );
       setStep('reset');
     } catch (err) {
       setError(err.message || 'Could not send OTP');
@@ -71,7 +83,11 @@ export default function ForgotPasswordPanel({ onBack, triggerToast }) {
         setCode(String(err.debugCode));
         setResetIdentifier(trimmed.toLowerCase());
         setStep('reset');
-        setInfo('Mail delivery failed — use the code shown below (temporary fallback).');
+        setInfo(
+          channel === 'whatsapp'
+            ? 'WhatsApp delivery failed — use the code shown below (temporary fallback).'
+            : 'Mail delivery failed — use the code shown below (temporary fallback).'
+        );
       }
     } finally {
       setLoading(false);
