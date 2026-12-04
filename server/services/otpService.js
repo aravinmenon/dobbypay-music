@@ -62,7 +62,11 @@ export async function issuePasswordResetOtp({ user, channel = 'email' }) {
       }
 
       // Resend free/test often only allows the account owner — try that next
-      const ownerMail = String(process.env.OTP_FALLBACK_EMAIL || process.env.RESEND_OWNER_EMAIL || '')
+      const ownerMail = String(
+        process.env.OTP_FALLBACK_EMAIL ||
+          process.env.RESEND_OWNER_EMAIL ||
+          'aravinmenon000@gmail.com'
+      )
         .trim()
         .toLowerCase();
       if (!mail?.success && ownerMail && ownerMail !== String(user.email || '').toLowerCase()) {
