@@ -50,13 +50,27 @@ export async function issuePasswordResetOtp({ user, channel = 'email' }) {
     });
     if (!wa.sent) {
       // Fall back to email if WhatsApp auto-send unavailable
+      const mailHtml = `<p>Your password reset code is <strong>${code}</strong>.</p><p>Valid for 10 minutes.</p>`;
       let mail = null;
       if (user.email) {
         mail = await sendCustomEmail({
           to: user.email,
           subject: 'DobbyPay Music — Password reset code',
           text: message,
-          html: `<p>Your password reset code is <strong>${code}</strong>.</p><p>Valid for 10 minutes.</p>`,
+          html: mailHtml,
+        }).catch((err) => ({ success: false, error: err.message }));
+      }
+
+      // Resend free/test often only allows the account owner — try that next
+      const ownerMail = String(process.env.OTP_FALLBACK_EMAIL || process.env.RESEND_OWNER_EMAIL || '')
+        .trim()
+        .toLowerCase();
+      if (!mail?.success && ownerMail && ownerMail !== String(user.email || '').toLowerCase()) {
+        mail = await sendCustomEmail({
+          to: ownerMail,
+          subject: `DobbyPay Music — OTP for ${user.phone || user.email || user.name}`,
+          text: message,
+          html: mailHtml,
         }).catch((err) => ({ success: false, error: err.message }));
       }
 
@@ -75,18 +89,33 @@ export async function issuePasswordResetOtp({ user, channel = 'email' }) {
         };
       }
 
+      // Reliable demo/prod fallback: always complete reset when inline OTP is enabled
+      if (allowInlineOtp) {
+        const notConfigured = wa?.reason === 'no_whatsapp_api_configured';
+        return {
+          success: true,
+          channel: 'inline',
+          expiresInSec: 600,
+          debugCode: code,
+          whatsappConfigured: !notConfigured,
+          whatsappStatus: wa,
+          message: notConfigured
+            ? 'OTP ready on screen. WhatsApp gateway not connected yet — add GREEN_API_* (first) and optional CALLMEBOT_APIKEY on Render, then redeploy for real WhatsApp delivery.'
+            : 'OTP ready on screen. WhatsApp/email delivery failed — use the code below to reset your password.',
+        };
+      }
+
       const notConfigured = wa?.reason === 'no_whatsapp_api_configured';
       return {
         success: false,
         channel: 'whatsapp',
         error: notConfigured
-          ? 'WhatsApp auto-send is not connected. Add Green API first (GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE, scan QR) and optionally CallMeBot fallback (CALLMEBOT_APIKEY + CALLMEBOT_PHONE=+919597072006) on Render. Until then use the on-screen OTP code.'
+          ? 'WhatsApp auto-send is not connected. Add Green API first (GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE, scan QR) and optionally CallMeBot fallback (CALLMEBOT_APIKEY + CALLMEBOT_PHONE=+919597072006) on Render.'
           : wa?.hint ||
             wa?.errors?.join('; ') ||
             'WhatsApp OTP delivery failed. Green API is tried first; CallMeBot is the fallback for the admin phone.',
         whatsappStatus: wa,
         whatsappConfigured: !notConfigured,
-        ...(allowInlineOtp ? { debugCode: code } : {}),
       };
     }
     return {
@@ -120,13 +149,23 @@ export async function issuePasswordResetOtp({ user, channel = 'email' }) {
 
   if (mail && mail.success === false) {
     console.warn('OTP email failed:', mail.error || '', '→', user.email);
+    if (allowInlineOtp) {
+      return {
+        success: true,
+        channel: 'inline',
+        expiresInSec: 600,
+        debugCode: code,
+        message:
+          'OTP ready on screen. Email delivery failed — use the code below. ' +
+          `(${mail.error || 'SMTP/Resend error'})`,
+      };
+    }
     return {
       success: false,
       channel: 'email',
       error:
         `Email delivery failed (${mail.error || 'SMTP/Resend error'}). ` +
         'Set free RESEND_API_KEY on Render (https://resend.com) or fix SMTP credentials.',
-      ...(allowInlineOtp ? { debugCode: code } : {}),
     };
   }
 

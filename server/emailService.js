@@ -48,11 +48,18 @@ async function sendViaResend({ to, subject, html, text, fromAddress, replyTo }) 
   const apiKey = String(process.env.RESEND_API_KEY || '').trim();
   if (!apiKey) return null;
 
-  const from =
-    fromAddress ||
-    process.env.RESEND_FROM ||
-    process.env.SMTP_FROM ||
-    'DobbyPay Music <onboarding@resend.dev>';
+  // Prefer Resend's free onboarding sender unless a verified domain from-address is set.
+  // Corporate SMTP_FROM (e.g. @kgisl.com) often fails Resend domain checks.
+  const configuredFrom = String(
+    fromAddress || process.env.RESEND_FROM || process.env.SMTP_FROM || ''
+  ).trim();
+  const fromLooksUnverified =
+    !configuredFrom ||
+    /kgisl\.com|office365|onmicrosoft/i.test(configuredFrom) ||
+    process.env.RESEND_FORCE_ONBOARDING === 'true';
+  const from = fromLooksUnverified
+    ? 'DobbyPay Music <onboarding@resend.dev>'
+    : configuredFrom;
 
   const body = {
     from,

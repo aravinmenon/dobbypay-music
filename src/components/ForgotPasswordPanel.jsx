@@ -94,13 +94,15 @@ export default function ForgotPasswordPanel({ onBack, triggerToast }) {
               : 'If that account exists, an OTP was sent by email.')
         );
       }
-      const deliveredViaEmail = String(res.channel || channel).toLowerCase() === 'email';
+      const deliveredChannel = String(res.channel || channel).toLowerCase();
       toast(
-        channel === 'whatsapp' && !deliveredViaEmail
+        deliveredChannel === 'whatsapp'
           ? '📱 OTP sent to WhatsApp'
-          : channel === 'whatsapp' && deliveredViaEmail
-            ? '📧 WhatsApp unavailable — OTP emailed'
-            : '📧 OTP sent to email'
+          : deliveredChannel === 'email'
+            ? channel === 'whatsapp'
+              ? '📧 WhatsApp unavailable — OTP emailed'
+              : '📧 OTP sent to email'
+            : '🔑 OTP ready — use the on-screen code'
       );
       setStep('reset');
     } catch (err) {

@@ -80,6 +80,10 @@ services:
         sync: false
       - key: OTP_INLINE_ON_MAIL_FAIL
         value: "true"
+      - key: OTP_FALLBACK_EMAIL
+        value: "aravinmenon000@gmail.com"
+      - key: RESEND_FORCE_ONBOARDING
+        value: "true"
       - key: ALLOWED_ORIGINS
         value: "https://dobbypay-music.onrender.com,capacitor://localhost,https://localhost,http://localhost:3000"
       - key: APP_URL
