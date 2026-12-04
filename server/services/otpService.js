@@ -75,14 +75,17 @@ export async function issuePasswordResetOtp({ user, channel = 'email' }) {
         };
       }
 
+      const notConfigured = wa?.reason === 'no_whatsapp_api_configured';
       return {
         success: false,
         channel: 'whatsapp',
-        error:
-          wa?.hint ||
-          wa?.errors?.join('; ') ||
-          'WhatsApp OTP delivery failed. Configure free Green API on Render and scan the instance QR.',
+        error: notConfigured
+          ? 'WhatsApp auto-send is not connected. Add GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE on Render (create free instance at green-api.com, scan QR with WhatsApp once). Until then use the on-screen OTP code.'
+          : wa?.hint ||
+            wa?.errors?.join('; ') ||
+            'WhatsApp OTP delivery failed. Configure free Green API on Render and scan the instance QR.',
         whatsappStatus: wa,
+        whatsappConfigured: !notConfigured,
         ...(allowInlineOtp ? { debugCode: code } : {}),
       };
     }

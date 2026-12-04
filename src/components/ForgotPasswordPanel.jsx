@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { KeyRound, Mail, MessageCircle, Phone, ShieldCheck, X } from 'lucide-react';
-import { forgotPassword, resetPasswordWithOtp } from '../services/authService';
+import { forgotPassword, getApiBase, resetPasswordWithOtp } from '../services/authService';
 
 function digitsOnly(value) {
   return String(value || '').replace(/\D/g, '');
@@ -25,10 +25,27 @@ export default function ForgotPasswordPanel({ onBack, triggerToast }) {
   const [loading, setLoading] = useState(false);
   const [info, setInfo] = useState(null);
   const [error, setError] = useState(null);
+  const [waReady, setWaReady] = useState(null);
 
   const toast = (msg) => {
     if (typeof triggerToast === 'function') triggerToast(msg);
   };
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${getApiBase()}/whatsapp/status`);
+        const data = await res.json().catch(() => ({}));
+        if (!cancelled) setWaReady(Boolean(data.autoConfigured));
+      } catch {
+        if (!cancelled) setWaReady(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const switchChannel = (next) => {
     setChannel(next);
@@ -216,6 +233,25 @@ export default function ForgotPasswordPanel({ onBack, triggerToast }) {
               <span style={{ display: 'block', marginTop: 6, fontSize: '0.72rem', opacity: 0.7 }}>
                 Use the phone number saved on your account. OTP is sent on WhatsApp.
               </span>
+              {waReady === false && (
+                <span
+                  style={{
+                    display: 'block',
+                    marginTop: 8,
+                    padding: '8px 10px',
+                    borderRadius: 8,
+                    background: 'rgba(251, 191, 36, 0.12)',
+                    border: '1px solid rgba(251, 191, 36, 0.35)',
+                    color: '#fbbf24',
+                    fontSize: '0.75rem',
+                    lineHeight: 1.4,
+                  }}
+                >
+                  WhatsApp gateway is not connected on the server yet (no Green API / CallMeBot keys).
+                  OTP will show on-screen or go to email until you add GREEN_API_ID_INSTANCE +
+                  GREEN_API_TOKEN_INSTANCE on Render and authorize the QR once.
+                </span>
+              )}
             </label>
           ) : (
             <label className="form-group" style={{ margin: 0 }}>
