@@ -55,7 +55,10 @@ export async function issuePasswordResetOtp({ user, channel = 'email' }) {
         success: true,
         channel: 'email',
         expiresInSec: 600,
-        message: 'OTP sent by email (WhatsApp auto-send unavailable).',
+        message:
+          wa?.hint ||
+          'OTP sent by email (WhatsApp not configured). Add GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE for free WhatsApp OTP.',
+        whatsappStatus: wa,
       };
     }
     return {
@@ -63,6 +66,14 @@ export async function issuePasswordResetOtp({ user, channel = 'email' }) {
       channel: 'whatsapp',
       expiresInSec: 600,
       message: 'OTP sent on WhatsApp.',
+      provider: wa.provider,
+    };
+  }
+
+  if (!user.email) {
+    return {
+      success: false,
+      error: 'No email on this account. Use WhatsApp OTP with your mobile number.',
     };
   }
 
@@ -70,39 +81,89 @@ export async function issuePasswordResetOtp({ user, channel = 'email' }) {
     to: user.email,
     subject: 'DobbyPay Music — Password reset code',
     text: message,
-    html: `<p>Your password reset code is <strong>${code}</strong>.</p><p>Valid for 10 minutes.</p>`,
+    html:
+      `<div style="font-family:Segoe UI,Arial,sans-serif;padding:20px;background:#0b0b0d;color:#fff;">` +
+      `<h2 style="color:#FF6B00;">Password reset</h2>` +
+      `<p>Your one-time code is:</p>` +
+      `<p style="font-size:28px;font-weight:800;letter-spacing:4px;">${code}</p>` +
+      `<p style="color:#a1a1aa;">Valid for 10 minutes. If you did not request this, ignore the email.</p>` +
+      `</div>`,
   }).catch((err) => ({ success: false, error: err.message }));
 
+  const allowInlineOtp =
+    process.env.OTP_DEBUG === 'true' ||
+    process.env.OTP_INLINE_ON_MAIL_FAIL === 'true' ||
+    process.env.NODE_ENV !== 'production';
+
   if (mail && mail.success === false) {
-    // Dev convenience: still succeed but log code when SMTP missing
-    console.warn('OTP email failed — code (dev only):', code, mail.error || '');
+    console.warn('OTP email failed:', mail.error || '', '→', user.email);
+    return {
+      success: false,
+      channel: 'email',
+      error:
+        `Email delivery failed (${mail.error || 'SMTP/Resend error'}). ` +
+        'Set free RESEND_API_KEY on Render (https://resend.com) or fix SMTP credentials.',
+      ...(allowInlineOtp ? { debugCode: code } : {}),
+    };
   }
 
   return {
     success: true,
     channel: 'email',
     expiresInSec: 600,
-    message: 'If that account exists, an OTP was sent.',
-    // Never return code in production responses
-    ...(process.env.NODE_ENV !== 'production' && process.env.OTP_DEBUG === 'true'
-      ? { debugCode: code }
-      : {}),
+    message: `OTP sent to ${maskEmail(user.email)}.`,
+    provider: mail?.provider || 'email',
+    ...(process.env.OTP_DEBUG === 'true' ? { debugCode: code } : {}),
   };
+}
+
+function maskEmail(email) {
+  const s = String(email || '');
+  const at = s.indexOf('@');
+  if (at < 2) return '***';
+  return `${s[0]}***${s.slice(at - 1)}`;
 }
 
 export async function verifyPasswordResetOtp({ identifier, code }) {
   if (!isDatabaseOnline() || !pool) {
     return { success: false, error: 'Database offline' };
   }
-  const ident = String(identifier || '').trim().toLowerCase();
+  let ident = String(identifier || '').trim().toLowerCase();
   const codeHash = hashCode(String(code || '').trim());
 
-  const [rows] = await pool.query(
+  let [rows] = await pool.query(
     `SELECT * FROM auth_otp_codes
      WHERE identifier = ? AND purpose = 'password_reset' AND consumed_at IS NULL
      ORDER BY id DESC LIMIT 1`,
     [ident]
   );
+
+  // Phone-based reset: OTP rows are keyed by email/name — resolve mobile → account identifier
+  if (!rows?.[0]) {
+    const phoneDigits = String(identifier || '').replace(/\D/g, '');
+    if (phoneDigits.length >= 10) {
+      const last10 = phoneDigits.slice(-10);
+      const [users] = await pool.query(
+        `SELECT id, email, name FROM users
+         WHERE REPLACE(REPLACE(REPLACE(REPLACE(IFNULL(phone,''), '+', ''), ' ', ''), '-', ''), '(', '') LIKE ?
+         LIMIT 1`,
+        [`%${last10}`]
+      );
+      const accountIdent = String(users?.[0]?.email || users?.[0]?.name || '')
+        .trim()
+        .toLowerCase();
+      if (accountIdent) {
+        ident = accountIdent;
+        [rows] = await pool.query(
+          `SELECT * FROM auth_otp_codes
+           WHERE identifier = ? AND purpose = 'password_reset' AND consumed_at IS NULL
+           ORDER BY id DESC LIMIT 1`,
+          [ident]
+        );
+      }
+    }
+  }
+
   const row = rows?.[0];
   if (!row) return { success: false, error: 'Invalid or expired OTP' };
   if (new Date(row.expires_at).getTime() < Date.now()) {

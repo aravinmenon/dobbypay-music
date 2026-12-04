@@ -1,27 +1,47 @@
 /**
- * WhatsApp notifications for registration + approval.
+ * WhatsApp notifications (silent server send — no compose UI).
  *
- * Auto-send modes (first match wins — silent, no compose UI):
- * 1) Meta WhatsApp Cloud API — WHATSAPP_TOKEN + WHATSAPP_PHONE_NUMBER_ID
- * 2) Twilio WhatsApp — TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_WHATSAPP_FROM
- * 3) CallMeBot (admin personal notify) — CALLMEBOT_APIKEY
- *
- * Clients must NOT open wa.me compose ("send type") when using automatic notify.
- * wa.me URLs are returned only as optional metadata for staff tools.
+ * Free / low-cost providers (first match wins):
+ * 1) Green API (free developer instance) — GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE
+ *    Sign up: https://green-api.com/en/docs/before-start/
+ * 2) UltraMsg (free trial instance) — ULTRAMSG_INSTANCE_ID + ULTRAMSG_TOKEN
+ *    Sign up: https://ultramsg.com/
+ * 3) Meta WhatsApp Cloud API (1000 free convos/mo) — WHATSAPP_TOKEN + WHATSAPP_PHONE_NUMBER_ID
+ * 4) Twilio WhatsApp — TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_WHATSAPP_FROM
+ * 5) CallMeBot (admin phone only) — CALLMEBOT_APIKEY
+ *    Activate: save +34 644 59 77 18 → WhatsApp “I allow callmebot to send me messages”
  */
 
 /** True when at least one silent WhatsApp API provider is configured. */
 export function isAutoWhatsAppConfigured() {
-  const hasMeta =
-    !!(process.env.WHATSAPP_TOKEN || process.env.WHATSAPP_CLOUD_TOKEN) &&
-    !!process.env.WHATSAPP_PHONE_NUMBER_ID;
-  const hasTwilio = !!(
+  return Boolean(getConfiguredProviders().length);
+}
+
+export function getConfiguredProviders() {
+  const list = [];
+  if (process.env.GREEN_API_ID_INSTANCE && process.env.GREEN_API_TOKEN_INSTANCE) {
+    list.push('green_api');
+  }
+  if (process.env.ULTRAMSG_INSTANCE_ID && process.env.ULTRAMSG_TOKEN) {
+    list.push('ultramsg');
+  }
+  if (
+    (process.env.WHATSAPP_TOKEN || process.env.WHATSAPP_CLOUD_TOKEN) &&
+    process.env.WHATSAPP_PHONE_NUMBER_ID
+  ) {
+    list.push('meta_cloud');
+  }
+  if (
     process.env.TWILIO_ACCOUNT_SID &&
     process.env.TWILIO_AUTH_TOKEN &&
     process.env.TWILIO_WHATSAPP_FROM
-  );
-  const hasCallMeBot = !!process.env.CALLMEBOT_APIKEY;
-  return hasMeta || hasTwilio || hasCallMeBot;
+  ) {
+    list.push('twilio');
+  }
+  if (process.env.CALLMEBOT_APIKEY) {
+    list.push('callmebot');
+  }
+  return list;
 }
 
 function digitsOnly(value) {
@@ -92,6 +112,55 @@ export function buildApprovalUserMessage(user = {}, stage = 'super_approve', app
   return (
     `📢 *DobbyPay Music*\n\nHi ${name}, your account status was updated by ${approvedBy}.`
   );
+}
+
+/** Free multi-recipient WhatsApp via Green API developer instance. */
+async function sendViaGreenApi(toPhone, message) {
+  const idInstance = process.env.GREEN_API_ID_INSTANCE;
+  const apiToken = process.env.GREEN_API_TOKEN_INSTANCE;
+  const apiUrl = (process.env.GREEN_API_URL || 'https://api.green-api.com').replace(/\/$/, '');
+  if (!idInstance || !apiToken) return null;
+
+  const chatId = `${toPhone}@c.us`;
+  const res = await fetch(
+    `${apiUrl}/waInstance${idInstance}/sendMessage/${apiToken}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chatId,
+        message: String(message).slice(0, 4000),
+      }),
+    }
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.message || data?.error || `Green API HTTP ${res.status}`);
+  }
+  return { provider: 'green_api', data };
+}
+
+/** Free trial multi-recipient WhatsApp via UltraMsg. */
+async function sendViaUltraMsg(toPhone, message) {
+  const instance = process.env.ULTRAMSG_INSTANCE_ID;
+  const token = process.env.ULTRAMSG_TOKEN;
+  if (!instance || !token) return null;
+
+  const params = new URLSearchParams({
+    token,
+    to: `+${toPhone}`,
+    body: String(message).slice(0, 4000),
+  });
+  const res = await fetch(`https://api.ultramsg.com/${instance}/messages/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: params.toString(),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data?.error) {
+    throw new Error(data?.error || data?.message || `UltraMsg HTTP ${res.status}`);
+  }
+  return { provider: 'ultramsg', data };
 }
 
 async function sendViaMetaCloud(toPhone, message) {
@@ -165,6 +234,10 @@ async function sendViaTwilio(toPhone, message) {
   return { provider: 'twilio', data };
 }
 
+/**
+ * CallMeBot — free, but usually only delivers to the phone that created the API key
+ * (admin self-notify). Still tried for that admin number.
+ */
 async function sendViaCallMeBot(toPhone, message) {
   const apiKey = process.env.CALLMEBOT_APIKEY;
   if (!apiKey) return null;
@@ -175,12 +248,24 @@ async function sendViaCallMeBot(toPhone, message) {
   const res = await fetch(url);
   const text = await res.text();
   if (!res.ok) throw new Error(`CallMeBot HTTP ${res.status}: ${text.slice(0, 120)}`);
+  // CallMeBot returns HTML/text; treat non-2xx as fail (already handled)
+  if (/error|invalid|not authorized|apikey/i.test(text) && !/success|OK|Message queued/i.test(text)) {
+    throw new Error(`CallMeBot: ${text.slice(0, 160)}`);
+  }
   return { provider: 'callmebot', data: text };
+}
+
+function setupHint() {
+  return (
+    'Free multi-user WhatsApp: create a Green API instance (https://green-api.com) and set ' +
+    'GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE on Render. ' +
+    'Or UltraMsg: ULTRAMSG_INSTANCE_ID + ULTRAMSG_TOKEN. ' +
+    'CallMeBot (CALLMEBOT_APIKEY) only notifies the admin phone that activated the bot.'
+  );
 }
 
 /**
  * Silent server-side WhatsApp send only (no compose / "send type" UI).
- * Returns whatsappUrl for metadata, but clients should not open it for auto notify.
  */
 export async function notifyWhatsApp({ toPhone, message, label = 'notify' }) {
   const phone = normalizeWhatsAppPhone(toPhone);
@@ -191,63 +276,63 @@ export async function notifyWhatsApp({ toPhone, message, label = 'notify' }) {
       mode: 'skipped',
       reason: 'missing_phone',
       autoConfigured: isAutoWhatsAppConfigured(),
+      providers: getConfiguredProviders(),
       whatsappUrl: null,
       message,
     };
   }
 
   if (!isAutoWhatsAppConfigured()) {
-    console.warn(
-      `📱 WhatsApp [${label}] auto-send not configured — set CALLMEBOT_APIKEY (or Meta/Twilio). Skipping compose link.`
-    );
+    console.warn(`📱 WhatsApp [${label}] not configured — ${setupHint()}`);
     return {
       sent: false,
       mode: 'auto_unavailable',
       reason: 'no_whatsapp_api_configured',
       autoConfigured: false,
+      providers: [],
       whatsappUrl: null,
       message,
-      hint:
-        'Set CALLMEBOT_APIKEY (or WHATSAPP_TOKEN + WHATSAPP_PHONE_NUMBER_ID / Twilio) for silent auto-send. Compose/wa.me is disabled.',
+      hint: setupHint(),
     };
   }
 
+  const errors = [];
+  const trySend = async (fn, name) => {
+    try {
+      const result = await fn(phone, message);
+      if (result) return result;
+    } catch (err) {
+      errors.push(`${name}: ${err.message}`);
+      console.warn(`📱 WhatsApp [${label}] ${name} failed:`, err.message);
+    }
+    return null;
+  };
+
   try {
-    const meta = await sendViaMetaCloud(phone, message);
+    const green = await trySend(sendViaGreenApi, 'green_api');
+    if (green) {
+      console.log(`📱 WhatsApp [${label}] sent via Green API → ${phone}`);
+      return okResult(green, message);
+    }
+    const ultra = await trySend(sendViaUltraMsg, 'ultramsg');
+    if (ultra) {
+      console.log(`📱 WhatsApp [${label}] sent via UltraMsg → ${phone}`);
+      return okResult(ultra, message);
+    }
+    const meta = await trySend(sendViaMetaCloud, 'meta_cloud');
     if (meta) {
       console.log(`📱 WhatsApp [${label}] sent via Meta Cloud → ${phone}`);
-      return {
-        sent: true,
-        mode: 'api',
-        provider: meta.provider,
-        autoConfigured: true,
-        whatsappUrl: null,
-        message,
-      };
+      return okResult(meta, message);
     }
-    const twilio = await sendViaTwilio(phone, message);
+    const twilio = await trySend(sendViaTwilio, 'twilio');
     if (twilio) {
       console.log(`📱 WhatsApp [${label}] sent via Twilio → ${phone}`);
-      return {
-        sent: true,
-        mode: 'api',
-        provider: twilio.provider,
-        autoConfigured: true,
-        whatsappUrl: null,
-        message,
-      };
+      return okResult(twilio, message);
     }
-    const bot = await sendViaCallMeBot(phone, message);
+    const bot = await trySend(sendViaCallMeBot, 'callmebot');
     if (bot) {
       console.log(`📱 WhatsApp [${label}] sent via CallMeBot → ${phone}`);
-      return {
-        sent: true,
-        mode: 'api',
-        provider: bot.provider,
-        autoConfigured: true,
-        whatsappUrl: null,
-        message,
-      };
+      return okResult(bot, message);
     }
   } catch (err) {
     console.warn(`📱 WhatsApp [${label}] API send failed:`, err.message);
@@ -255,7 +340,9 @@ export async function notifyWhatsApp({ toPhone, message, label = 'notify' }) {
       sent: false,
       mode: 'api_error',
       error: err.message,
+      errors,
       autoConfigured: true,
+      providers: getConfiguredProviders(),
       whatsappUrl: null,
       message,
     };
@@ -264,8 +351,23 @@ export async function notifyWhatsApp({ toPhone, message, label = 'notify' }) {
   return {
     sent: false,
     mode: 'auto_unavailable',
-    reason: 'no_provider_matched',
+    reason: 'all_providers_failed',
+    errors,
     autoConfigured: isAutoWhatsAppConfigured(),
+    providers: getConfiguredProviders(),
+    whatsappUrl: null,
+    message,
+    hint: setupHint(),
+  };
+}
+
+function okResult(providerResult, message) {
+  return {
+    sent: true,
+    mode: 'api',
+    provider: providerResult.provider,
+    autoConfigured: true,
+    providers: getConfiguredProviders(),
     whatsappUrl: null,
     message,
   };
@@ -284,7 +386,6 @@ export async function notifyAdminNewRegistration(user) {
 export async function notifyUserApproval(user, stage, approvedBy) {
   const userPhone = normalizeWhatsAppPhone(user?.phone);
   const message = buildApprovalUserMessage(user, stage, approvedBy);
-  // If user has no phone, still build a link targeting admin so staff can forward
   const target = userPhone || getAdminWhatsAppPhone();
   return notifyWhatsApp({
     toPhone: target,

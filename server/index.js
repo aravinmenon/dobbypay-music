@@ -8,13 +8,15 @@ import pool, { initDatabase, isDatabaseOnline, startDbReconnectLoop, getStaffLog
 import { registerSaavnRoutes } from './saavnProxy.js';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
-import { sendCustomerApprovalEmail, sendCustomEmail } from './emailService.js';
+import { sendCustomerApprovalEmail, sendCustomEmail, getEmailProviderStatus } from './emailService.js';
 import { readLibrary, writeLibrary } from './library.js';
 import {
   notifyAdminNewRegistration,
   notifyUserApproval,
   getAdminWhatsAppPhone,
   isAutoWhatsAppConfigured,
+  getConfiguredProviders,
+  notifyWhatsApp,
 } from './whatsappService.js';
 import { applySecurity, apiLimiter, authLimiter } from './middleware/security.js';
 import { optionalAuth } from './middleware/authJwt.js';
@@ -163,15 +165,71 @@ app.get('/api/ping', (_req, res) => {
 
 /** Silent WhatsApp auto-send status (no compose UI). */
 app.get('/api/whatsapp/status', (_req, res) => {
+  const providers = getConfiguredProviders();
   res.json({
     success: true,
     autoConfigured: isAutoWhatsAppConfigured(),
+    providers,
     adminWhatsApp: `+${getAdminWhatsAppPhone()}`,
-    mode: isAutoWhatsAppConfigured() ? 'auto_send' : 'auto_unavailable',
-    hint: isAutoWhatsAppConfigured()
-      ? 'Messages send silently via API — no WhatsApp compose screen.'
-      : 'Set CALLMEBOT_APIKEY (free) or Meta/Twilio env vars for automatic send. Compose/wa.me is disabled.',
+    mode: providers.length ? 'auto_send' : 'auto_unavailable',
+    hint: providers.length
+      ? `Messages send via: ${providers.join(', ')}`
+      : 'Free setup: Green API → GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE (https://green-api.com). CallMeBot only reaches your admin phone.',
   });
+});
+
+app.get('/api/email/status', (_req, res) => {
+  const status = getEmailProviderStatus();
+  res.json({
+    success: true,
+    ...status,
+    hint: status.configured
+      ? `Email ready via ${status.providers.join(', ')}`
+      : 'Free setup: create https://resend.com API key → set RESEND_API_KEY (and optional RESEND_FROM). Or Brevo SMTP: SMTP_HOST=smtp-relay.brevo.com',
+  });
+});
+
+/** Dev/admin test: POST { to, subject?, text? } */
+app.post('/api/email/test-send', authLimiter, async (req, res) => {
+  try {
+    const to = String(req.body?.to || '').trim();
+    if (!to || !to.includes('@')) {
+      return res.status(400).json({ success: false, error: 'Valid to email required' });
+    }
+    const result = await sendCustomEmail({
+      to,
+      subject: String(req.body?.subject || 'DobbyPay Music — test email').trim(),
+      text: String(req.body?.text || `Test OK at ${new Date().toISOString()}`),
+      html: `<p>DobbyPay Music email test ✅</p><p>${new Date().toISOString()}</p>`,
+    });
+    return res.status(result.success ? 200 : 503).json(result);
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/** Dev/admin test: POST { phone, message? } — uses free WhatsApp providers. */
+app.post('/api/whatsapp/test-send', authLimiter, async (req, res) => {
+  try {
+    const phone = String(req.body?.phone || '').trim();
+    if (!phone) {
+      return res.status(400).json({ success: false, error: 'phone required' });
+    }
+    const message =
+      String(req.body?.message || '').trim() ||
+      `DobbyPay Music test ✅ ${new Date().toISOString()}`;
+    const result = await notifyWhatsApp({
+      toPhone: phone,
+      message,
+      label: 'test-send',
+    });
+    return res.status(result.sent ? 200 : 503).json({
+      success: !!result.sent,
+      ...result,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
 });
 
 // ─── GET /api/stats ─────────────────────────────────────────────

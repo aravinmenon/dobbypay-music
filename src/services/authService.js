@@ -557,7 +557,11 @@ export async function forgotPassword({ identifier, channel = 'email' }) {
     body: JSON.stringify({ identifier, channel }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok && data.error) throw new Error(data.error);
+  if (!res.ok || data.success === false) {
+    const err = new Error(data.error || 'Could not send OTP');
+    err.debugCode = data.debugCode;
+    throw err;
+  }
   return { success: true, ...data };
 }
 

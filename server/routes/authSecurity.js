@@ -13,6 +13,7 @@ import {
 } from '../services/jwtService.js';
 import { issuePasswordResetOtp, verifyPasswordResetOtp } from '../services/otpService.js';
 import { writeAuditLog } from '../services/auditService.js';
+import { normalizeWhatsAppPhone } from '../whatsappService.js';
 
 function clientIp(req) {
   return (
@@ -20,6 +21,43 @@ function clientIp(req) {
     req.socket?.remoteAddress ||
     null
   );
+}
+
+function digitsOnly(value) {
+  return String(value || '').replace(/\D/g, '');
+}
+
+function looksLikePhone(value) {
+  const digits = digitsOnly(value);
+  return digits.length >= 10 && digits.length <= 15;
+}
+
+async function findUserForPasswordReset(identifier, channel) {
+  const raw = String(identifier || '').trim();
+  if (!raw || !pool) return null;
+
+  const preferPhone = String(channel || '').toLowerCase() === 'whatsapp' || looksLikePhone(raw);
+
+  if (preferPhone) {
+    const phoneDigits = digitsOnly(raw);
+    const last10 = phoneDigits.slice(-10);
+    const [rows] = await pool.query(
+      `SELECT id, name, email, phone, status FROM users
+       WHERE REPLACE(REPLACE(REPLACE(REPLACE(IFNULL(phone,''), '+', ''), ' ', ''), '-', ''), '(', '') LIKE ?
+          OR REPLACE(REPLACE(REPLACE(IFNULL(phone,''), '+', ''), ' ', ''), '-', '') = ?
+       LIMIT 1`,
+      [`%${last10}`, phoneDigits]
+    );
+    if (rows?.[0]) return rows[0];
+  }
+
+  const ident = raw.toLowerCase();
+  const [rows] = await pool.query(
+    `SELECT id, name, email, phone, status FROM users
+     WHERE LOWER(email) = ? OR LOWER(name) = ? LIMIT 1`,
+    [ident, ident]
+  );
+  return rows?.[0] || null;
 }
 
 function validate(req, res) {
@@ -231,33 +269,57 @@ export function registerAuthSecurityRoutes(app) {
   app.post(
     '/api/auth/forgot-password',
     authLimiter,
-    body('identifier').isString().trim().notEmpty().withMessage('Email or username required'),
+    body('identifier').isString().trim().notEmpty().withMessage('Email, username, or mobile number required'),
     body('channel').optional().isIn(['email', 'whatsapp']),
     async (req, res) => {
       if (!validate(req, res)) return;
       try {
-        const ident = String(req.body.identifier).trim().toLowerCase();
+        const channel = String(req.body.channel || 'email').toLowerCase();
         const generic = {
           success: true,
-          message: 'If that account exists, an OTP was sent.',
+          message:
+            channel === 'whatsapp'
+              ? 'If that mobile is registered, an OTP was sent on WhatsApp.'
+              : 'If that account exists, an OTP was sent.',
         };
         if (!isDatabaseOnline() || !pool) {
           return res.json(generic);
         }
-        const [rows] = await pool.query(
-          `SELECT id, name, email, phone, status FROM users
-           WHERE LOWER(email) = ? OR LOWER(name) = ? LIMIT 1`,
-          [ident, ident]
-        );
-        if (!rows?.[0]) return res.json(generic);
+
+        const user = await findUserForPasswordReset(req.body.identifier, channel);
+        if (!user) return res.json(generic);
+
+        if (channel === 'whatsapp' && !normalizeWhatsAppPhone(user.phone)) {
+          return res.status(400).json({
+            success: false,
+            error: 'No mobile number on this account. Use email OTP instead.',
+          });
+        }
 
         const result = await issuePasswordResetOtp({
-          user: rows[0],
-          channel: req.body.channel || 'email',
+          user,
+          channel,
         });
+        const resetIdentifier = String(user.email || user.name || '')
+          .trim()
+          .toLowerCase();
+
+        if (result?.success === false) {
+          return res.status(502).json({
+            success: false,
+            error: result.error || 'Could not deliver OTP',
+            channel: result.channel || channel,
+            resetIdentifier,
+            ...(result.debugCode ? { debugCode: result.debugCode } : {}),
+          });
+        }
+
         return res.json({
           ...generic,
+          message: result.message || generic.message,
           channel: result.channel,
+          provider: result.provider,
+          resetIdentifier,
           ...(result.debugCode ? { debugCode: result.debugCode } : {}),
         });
       } catch (err) {
