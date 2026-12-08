@@ -21,6 +21,9 @@ android/.gradle/
 # Runtime admin uploads (logo + released APKs) — ephemeral on Render
 data/
 
+# Local Green API QR demo dumps (do not commit)
+green-api-qr-demo.png
+
 # Editor and system files
 .vscode/*
 !.vscode/extensions.json
