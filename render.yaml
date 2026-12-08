@@ -53,14 +53,19 @@ services:
         sync: false
       - key: ADMIN_WHATSAPP
         sync: false
-      # WhatsApp: Green API first, CallMeBot fallback
+      # WhatsApp: Green API first (any user mobile), CallMeBot fallback (admin phone)
       - key: GREEN_API_ID_INSTANCE
         sync: false
       - key: GREEN_API_TOKEN_INSTANCE
         sync: false
+      # Must match console apiUrl, e.g. https://7107.api.greenapi.com
+      - key: GREEN_API_URL
+        sync: false
       - key: CALLMEBOT_APIKEY
         sync: false
       - key: CALLMEBOT_PHONE
+        sync: false
+      - key: SUPER_ADMIN_WHATSAPP
         sync: false
       - key: RESEND_API_KEY
         sync: false

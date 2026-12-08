@@ -194,7 +194,7 @@ app.get('/api/whatsapp/status', (_req, res) => {
     mode: providers.length ? 'auto_send' : 'auto_unavailable',
     hint: providers.length
       ? `Messages send via (priority order): ${providers.join(' → ')}`
-      : 'Set BOTH free providers on Render: (1) GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE first, (2) CALLMEBOT_APIKEY fallback for admin phone. Green API is always tried first.',
+      : 'Set on Render: GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE + GREEN_API_URL (console apiUrl e.g. https://7107.api.greenapi.com), authorize QR. Optional CALLMEBOT_APIKEY fallback for admin phone.',
   });
 });
 

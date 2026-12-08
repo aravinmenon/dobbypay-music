@@ -138,9 +138,15 @@ export function buildApprovalUserMessage(user = {}, stage = 'super_approve', app
 async function sendViaGreenApi(toPhone, message) {
   const idInstance = process.env.GREEN_API_ID_INSTANCE;
   const apiToken = process.env.GREEN_API_TOKEN_INSTANCE;
-  const apiUrl = (process.env.GREEN_API_URL || 'https://api.green-api.com').replace(/\/$/, '');
+  // Prefer console apiUrl (e.g. https://7107.api.greenapi.com). Fallback derives host from instance id.
+  const configuredUrl = (process.env.GREEN_API_URL || '').trim().replace(/\/$/, '');
+  const derivedUrl = idInstance
+    ? `https://${String(idInstance).slice(0, 4)}.api.greenapi.com`
+    : '';
+  const apiUrl = configuredUrl || derivedUrl || 'https://api.green-api.com';
   if (!idInstance || !apiToken) return null;
 
+  // Each OTP/approval goes to THAT user's WhatsApp number (chatId), not only admin.
   const chatId = `${toPhone}@c.us`;
   const res = await fetch(
     `${apiUrl}/waInstance${idInstance}/sendMessage/${apiToken}`,

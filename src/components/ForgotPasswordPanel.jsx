@@ -78,23 +78,19 @@ export default function ForgotPasswordPanel({ onBack, triggerToast }) {
       }
       const nextIdent = res.resetIdentifier || trimmed;
       setResetIdentifier(nextIdent);
+      const deliveredChannel = String(res.channel || channel).toLowerCase();
       if (res.debugCode) {
         setCode(String(res.debugCode));
         setInfo(
-          res.message ||
-            (channel === 'whatsapp'
-              ? 'WhatsApp delivery unavailable — use the OTP shown below (or check email).'
-              : 'OTP ready — code shown because mail delivery is in fallback mode.')
+          deliveredChannel === 'email'
+            ? 'WhatsApp was busy — OTP emailed, and the code is filled below.'
+            : 'Use the OTP code filled below (temporary fallback).'
         );
+      } else if (deliveredChannel === 'whatsapp') {
+        setInfo('OTP sent to your WhatsApp on this mobile number.');
       } else {
-        setInfo(
-          res.message ||
-            (channel === 'whatsapp'
-              ? 'If that mobile is registered, an OTP was sent on WhatsApp.'
-              : 'If that account exists, an OTP was sent by email.')
-        );
+        setInfo('If that account exists, an OTP was sent by email.');
       }
-      const deliveredChannel = String(res.channel || channel).toLowerCase();
       toast(
         deliveredChannel === 'whatsapp'
           ? '📱 OTP sent to WhatsApp'
@@ -249,10 +245,8 @@ export default function ForgotPasswordPanel({ onBack, triggerToast }) {
                     lineHeight: 1.4,
                   }}
                 >
-                  WhatsApp gateway not connected. Configure both on Render — Green API first
-                  (GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE, scan QR), then CallMeBot
-                  fallback (CALLMEBOT_APIKEY + CALLMEBOT_PHONE=+919597072006). Until then OTP
-                  shows on-screen.
+                  WhatsApp gateway not connected on server yet. OTP will be emailed or shown
+                  on-screen until Green API is configured on Render.
                 </span>
               )}
             </label>

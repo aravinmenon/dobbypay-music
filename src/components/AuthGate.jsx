@@ -335,38 +335,26 @@ export default function AuthGate() {
             Stream Indian hits on a cloud Express API — resume where you left off, tip artists,
             and manage approvals from the web console.
           </p>
-          {(apkReleases.latest || apkReleases.previous) && (
+          {apkReleases.latest && (
             <div className="auth-apk-panel auth-apk-panel--hero">
               <div className="auth-apk-panel-title">
                 <Smartphone size={16} />
                 <span>Get the Android app</span>
               </div>
               <div className="auth-apk-actions">
-                {apkReleases.latest && (
-                  <a
-                    className="auth-apk-btn auth-apk-btn--latest"
-                    href={apkReleases.latest.latestUrl || apkReleases.latest.url}
-                    download={apkReleases.latest.file || 'dobby-music-latest.apk'}
-                  >
-                    <Download size={16} />
-                    <span>
-                      Latest {apkReleases.latest.label}
-                      {formatApkSize(apkReleases.latest.sizeBytes)
-                        ? ` · ${formatApkSize(apkReleases.latest.sizeBytes)}`
-                        : ''}
-                    </span>
-                  </a>
-                )}
-                {apkReleases.previous && (
-                  <a
-                    className="auth-apk-btn auth-apk-btn--prev"
-                    href={apkReleases.previous.url}
-                    download={apkReleases.previous.file}
-                  >
-                    <Download size={16} />
-                    <span>Previous {apkReleases.previous.label}</span>
-                  </a>
-                )}
+                <a
+                  className="auth-apk-btn auth-apk-btn--latest"
+                  href={apkReleases.latest.latestUrl || apkReleases.latest.url}
+                  download={apkReleases.latest.file || 'dobby-music-latest.apk'}
+                >
+                  <Download size={16} />
+                  <span>
+                    Latest {apkReleases.latest.label}
+                    {formatApkSize(apkReleases.latest.sizeBytes)
+                      ? ` · ${formatApkSize(apkReleases.latest.sizeBytes)}`
+                      : ''}
+                  </span>
+                </a>
               </div>
             </div>
           )}
@@ -749,41 +737,29 @@ export default function AuthGate() {
           </form>
         )}
 
-        {(apkReleases.latest || apkReleases.previous) && (
+        {apkReleases.latest && (
           <div className="auth-apk-panel">
             <div className="auth-apk-panel-title">
               <Smartphone size={16} />
               <span>Download Android APK</span>
             </div>
             <p className="auth-apk-hint">
-              Install on your phone (enable Install unknown apps). Prefer Latest unless you need the previous build.
+              Install on your phone (enable Install unknown apps).
             </p>
             <div className="auth-apk-actions">
-              {apkReleases.latest && (
-                <a
-                  className="auth-apk-btn auth-apk-btn--latest"
-                  href={apkReleases.latest.latestUrl || apkReleases.latest.url}
-                  download={apkReleases.latest.file || 'dobby-music-latest.apk'}
-                >
-                  <Download size={16} />
-                  <span>
-                    Latest {apkReleases.latest.label}
-                    {formatApkSize(apkReleases.latest.sizeBytes)
-                      ? ` · ${formatApkSize(apkReleases.latest.sizeBytes)}`
-                      : ''}
-                  </span>
-                </a>
-              )}
-              {apkReleases.previous && (
-                <a
-                  className="auth-apk-btn auth-apk-btn--prev"
-                  href={apkReleases.previous.url}
-                  download={apkReleases.previous.file}
-                >
-                  <Download size={16} />
-                  <span>Previous {apkReleases.previous.label}</span>
-                </a>
-              )}
+              <a
+                className="auth-apk-btn auth-apk-btn--latest"
+                href={apkReleases.latest.latestUrl || apkReleases.latest.url}
+                download={apkReleases.latest.file || 'dobby-music-latest.apk'}
+              >
+                <Download size={16} />
+                <span>
+                  Latest {apkReleases.latest.label}
+                  {formatApkSize(apkReleases.latest.sizeBytes)
+                    ? ` · ${formatApkSize(apkReleases.latest.sizeBytes)}`
+                    : ''}
+                </span>
+              </a>
             </div>
           </div>
         )}

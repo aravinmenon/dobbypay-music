@@ -83,10 +83,7 @@ export async function issuePasswordResetOtp({ user, channel = 'email' }) {
           success: true,
           channel: 'email',
           expiresInSec: 600,
-          message:
-            'WhatsApp send unavailable — OTP emailed instead. ' +
-            (wa?.hint ||
-              'Set GREEN_API_ID_INSTANCE + GREEN_API_TOKEN_INSTANCE (authorize QR once) for WhatsApp OTP.'),
+          message: 'WhatsApp send unavailable — OTP emailed instead.',
           whatsappStatus: wa,
           provider: mail.provider,
           ...(allowInlineOtp ? { debugCode: code } : {}),
