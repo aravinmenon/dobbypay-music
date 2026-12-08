@@ -7,6 +7,7 @@ import {
   Shuffle, Repeat, Headphones, Share2, ListMusic,
   RotateCcw, RotateCw, Heart, Plus, Check, Layers, Film
 } from 'lucide-react';
+import LanguageSwitchBar from './LanguageSwitchBar';
 
 function formatTime(secs) {
   if (isNaN(secs) || secs === null) return "0:00";
@@ -235,13 +236,16 @@ export default function NowPlayingModal() {
       </div>
 
       {/* ─── Track Info & Like / Save Button ─── */}
-      <div className="spotify-np-track-row" style={{ alignItems: 'center', marginBottom: 20 }}>
+      <div className="spotify-np-track-row" style={{ alignItems: 'center', marginBottom: 12 }}>
         <div className="spotify-np-track-meta">
           <h1 className="spotify-np-track-title">
             {currentTrack.title}
           </h1>
           <p className="spotify-np-track-artist">
             {currentTrack.singers || currentTrack.artist}
+            {currentTrack.language ? (
+              <span className="spotify-np-lang-pill"> · {String(currentTrack.language)}</span>
+            ) : null}
           </p>
         </div>
 
@@ -314,6 +318,8 @@ export default function NowPlayingModal() {
           </button>
         </div>
       </div>
+
+      <LanguageSwitchBar />
 
       {/* ─── Scrubber & Timestamps (Negative Remaining Time Match) ─── */}
       <div className="spotify-np-scrubber-container">

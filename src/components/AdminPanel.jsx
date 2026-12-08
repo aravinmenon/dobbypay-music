@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Shield, X, RefreshCw, Search, Clock, UserCheck, Users, Mail,
-  Send, Ban, CheckCircle2, BarChart3
+  Send, Ban, CheckCircle2, BarChart3, Smartphone
 } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
 import { fetchAdminUsers, approveUserAndSendEmail } from '../services/authService';
 import ListeningDashboard from './ListeningDashboard';
+import BrandReleasePanel from './BrandReleasePanel';
 
 function isStaffRole(role) {
   const r = String(role || '').toLowerCase();
@@ -110,7 +111,7 @@ export default function AdminPanel() {
                 <h2>Admin Panel</h2>
                 <span className="staff-role-pill admin">ADMIN</span>
               </div>
-              <p>Listening dashboard · Stage 1 approve · Forward to Super Admin</p>
+              <p>Listening · approvals · logo &amp; APK release to web</p>
             </div>
           </div>
           <button type="button" className="staff-close-btn" onClick={() => setShowAdminPanel(false)} aria-label="Close">
@@ -154,6 +155,10 @@ export default function AdminPanel() {
             <BarChart3 size={14} style={{ marginRight: 4, verticalAlign: 'middle' }} />
             Listening Dashboard
           </button>
+          <button type="button" className={tab === 'brand' ? 'active' : ''} onClick={() => setTab('brand')}>
+            <Smartphone size={14} style={{ marginRight: 4, verticalAlign: 'middle' }} />
+            Logo &amp; APK
+          </button>
           <button type="button" className={tab === 'adminQ' ? 'active' : ''} onClick={() => setTab('adminQ')}>
             Pending Admin Review
             {adminQueue.length > 0 && <span className="staff-tab-badge">{adminQueue.length}</span>}
@@ -170,6 +175,10 @@ export default function AdminPanel() {
         {tab === 'dashboard' ? (
           <div className="staff-list">
             <ListeningDashboard accent="#FF6B00" />
+          </div>
+        ) : tab === 'brand' ? (
+          <div className="staff-list">
+            <BrandReleasePanel accent="#FF6B00" triggerToast={triggerToast} />
           </div>
         ) : (
           <>

@@ -616,6 +616,73 @@ export async function fetchAuthDevices() {
   return data.devices || [];
 }
 
+/** Staff multipart upload (logo / APK) — do not force JSON Content-Type. */
+async function staffUpload(endpoint, formData) {
+  const url = resolveApiUrl(getApiBase(), endpoint);
+  const headers = authHeaders({ Accept: 'application/json' });
+  delete headers['Content-Type'];
+
+  const res = await fetch(url, { method: 'POST', headers, body: formData });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.success === false) {
+    throw new Error(data.error || `Upload failed (${res.status})`);
+  }
+  return data;
+}
+
+export async function fetchBrandRelease() {
+  const res = await apiFetch('admin/brand-release');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.success === false) {
+    throw new Error(data.error || 'Failed to load brand/release panel');
+  }
+  return data;
+}
+
+export async function fetchPublicBranding() {
+  try {
+    const res = await apiFetch('branding');
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.success !== false) return data;
+  } catch (_) {}
+  return { success: true, hasCustomLogo: false, logoUrl: null };
+}
+
+export async function uploadBrandLogo(file) {
+  const fd = new FormData();
+  fd.append('logo', file);
+  return staffUpload('admin/branding/logo', fd);
+}
+
+export async function releaseApkToWeb({ file, version, notes = '' }) {
+  const fd = new FormData();
+  fd.append('apk', file);
+  fd.append('version', version);
+  if (notes) fd.append('notes', notes);
+  return staffUpload('admin/apk/release', fd);
+}
+
+export async function generateApkAndRelease({ version, notes = '' } = {}) {
+  const res = await apiFetch('admin/apk/generate', {
+    method: 'POST',
+    body: JSON.stringify({ version, notes }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!data.started && data.success === false) {
+    return data;
+  }
+  if (!res.ok && !data.started) {
+    throw new Error(data.error || 'Generate failed');
+  }
+  return data;
+}
+
+export async function fetchApkBuildStatus() {
+  const res = await apiFetch('admin/apk/build-status');
+  const data = await res.json().catch(() => ({}));
+  return data;
+}
+
 /**
  * Fetch all users from MySQL database for Admin/Super Admin inspection
  */

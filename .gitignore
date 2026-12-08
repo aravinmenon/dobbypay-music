@@ -18,6 +18,9 @@ dist-ssr/
 android/app/build/
 android/.gradle/
 
+# Runtime admin uploads (logo + released APKs) — ephemeral on Render
+data/
+
 # Editor and system files
 .vscode/*
 !.vscode/extensions.json

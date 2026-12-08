@@ -19,9 +19,21 @@ import {
   notifyWhatsApp,
 } from './whatsappService.js';
 import { applySecurity, apiLimiter, authLimiter } from './middleware/security.js';
-import { optionalAuth } from './middleware/authJwt.js';
+import { optionalAuth, requireStaff } from './middleware/authJwt.js';
 import { registerAuthSecurityRoutes, issueSessionTokens } from './routes/authSecurity.js';
 import { writeAuditLog } from './services/auditService.js';
+import multer from 'multer';
+import {
+  getBranding,
+  saveLogoFile,
+  resolveLogoPath,
+  readApkManifest,
+  resolveApkPath,
+  publishApkBuffer,
+  canBuildApkLocally,
+  getApkBuildStatus,
+  startApkGenerate,
+} from './brandRelease.js';
 dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
@@ -135,6 +147,11 @@ app.get(['/api', '/api/'], (_req, res) => {
       whatsappStatus: 'GET /api/whatsapp/status',
       walletTip: 'POST /api/wallet/tip',
       walletTopup: 'POST /api/wallet/topup',
+      branding: 'GET /api/branding',
+      apkReleases: 'GET /api/apk/releases',
+      adminLogo: 'POST /api/admin/branding/logo',
+      adminApkRelease: 'POST /api/admin/apk/release',
+      adminApkGenerate: 'POST /api/admin/apk/generate',
     },
   });
 });
@@ -194,23 +211,136 @@ app.get('/api/email/status', (_req, res) => {
 
 /** Android APK release list (latest + previous) for login-page downloads. */
 app.get('/api/apk/releases', (_req, res) => {
-  const candidates = [
-    path.join(distPath, 'downloads', 'apk-releases.json'),
-    path.join(__dirname, '..', 'public', 'downloads', 'apk-releases.json'),
-  ];
-  for (const file of candidates) {
-    if (!fs.existsSync(file)) continue;
-    try {
-      const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-      return res.json({ success: true, ...data });
-    } catch (err) {
-      return res.status(500).json({ success: false, error: err.message });
+  try {
+    const data = readApkManifest();
+    if (!data.latest && !(data.releases || []).length) {
+      return res.status(404).json({
+        success: false,
+        error: 'No APK releases published yet. Admin → Brand & APK, or run npm run cap:apk:publish',
+      });
     }
+    const { _source, ...payload } = data;
+    return res.json({ success: true, ...payload });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
   }
-  return res.status(404).json({
-    success: false,
-    error: 'No APK releases published yet. Run npm run cap:apk && npm run publish:apk',
-  });
+});
+
+/** Public branding (custom logo URL if Admin uploaded one). */
+app.get('/api/branding', (_req, res) => {
+  try {
+    return res.json(getBranding());
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/branding/:fileName', (req, res) => {
+  const fileName = path.basename(String(req.params.fileName || ''));
+  const filePath = resolveLogoPath(fileName);
+  if (!filePath) {
+    return res.status(404).json({ success: false, error: 'Logo not found' });
+  }
+  return res.sendFile(path.resolve(filePath));
+});
+
+const uploadLogo = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 4 * 1024 * 1024 },
+});
+const uploadApk = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 120 * 1024 * 1024 },
+});
+
+/** Staff: upload / replace app logo (PNG SVG WebP JPG). */
+app.post('/api/admin/branding/logo', requireStaff, uploadLogo.single('logo'), (req, res) => {
+  try {
+    if (!req.file?.buffer) {
+      return res.status(400).json({ success: false, error: 'logo file required (field name: logo)' });
+    }
+    const who = req.auth?.email || req.auth?.name || 'staff';
+    const result = saveLogoFile(req.file.buffer, req.file.originalname, who);
+    writeAuditLog({
+      action: 'branding_logo_update',
+      actorUserId: req.auth?.userId || null,
+      actorName: who,
+      actorRole: req.auth?.role || null,
+      meta: { fileName: result.fileName, size: req.file.size },
+    }).catch(() => {});
+    return res.json({ success: true, ...result });
+  } catch (err) {
+    return res.status(err.status || 500).json({ success: false, error: err.message });
+  }
+});
+
+/** Staff: current branding + APK capability snapshot. */
+app.get('/api/admin/brand-release', requireStaff, (_req, res) => {
+  try {
+    const branding = getBranding();
+    const manifest = readApkManifest();
+    const { _source, ...apk } = manifest;
+    return res.json({
+      success: true,
+      branding,
+      apk,
+      build: getApkBuildStatus(),
+      capability: canBuildApkLocally(),
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
+ * Staff: upload a built APK and release it to the web login downloads.
+ * multipart fields: apk (file), version, notes?
+ */
+app.post('/api/admin/apk/release', requireStaff, uploadApk.single('apk'), (req, res) => {
+  try {
+    if (!req.file?.buffer) {
+      return res.status(400).json({ success: false, error: 'apk file required (field name: apk)' });
+    }
+    const version = String(req.body?.version || '').trim();
+    const notes = String(req.body?.notes || '').trim();
+    const who = req.auth?.email || req.auth?.name || 'staff';
+    const result = publishApkBuffer({
+      buffer: req.file.buffer,
+      version,
+      notes,
+      channel: String(req.body?.channel || 'debug'),
+      publishedBy: who,
+    });
+    writeAuditLog({
+      action: 'apk_release',
+      actorUserId: req.auth?.userId || null,
+      actorName: who,
+      actorRole: req.auth?.role || null,
+      meta: { version: result.release?.version, size: req.file.size },
+    }).catch(() => {});
+    return res.json(result);
+  } catch (err) {
+    return res.status(err.status || 500).json({ success: false, error: err.message });
+  }
+});
+
+/** Staff: start local Gradle APK build + auto-publish (PC only; not on Render). */
+app.post('/api/admin/apk/generate', requireStaff, (req, res) => {
+  try {
+    const who = req.auth?.email || req.auth?.name || 'staff';
+    const result = startApkGenerate({
+      version: req.body?.version,
+      notes: req.body?.notes,
+      publishedBy: who,
+    });
+    return res.status(result.started ? 202 : 400).json(result);
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/admin/apk/build-status', requireStaff, (_req, res) => {
+  return res.json({ success: true, ...getApkBuildStatus() });
 });
 
 /** Dev/admin test: POST { to, subject?, text? } */
@@ -1767,11 +1897,7 @@ app.get('/downloads/:fileName', (req, res) => {
   if (!/^dobby-music[-a-zA-Z0-9.]+\.apk$/.test(fileName) && fileName !== 'apk-releases.json') {
     return res.status(400).json({ success: false, error: 'Invalid download name' });
   }
-  const candidates = [
-    path.join(distPath, 'downloads', fileName),
-    path.join(__dirname, '..', 'public', 'downloads', fileName),
-  ];
-  const filePath = candidates.find((p) => fs.existsSync(p));
+  const filePath = resolveApkPath(fileName);
   if (!filePath) {
     return res.status(404).json({ success: false, error: 'File not found' });
   }
@@ -1786,7 +1912,7 @@ app.get('/downloads/:fileName', (req, res) => {
 if (fs.existsSync(distPath)) {
   app.use(express.static(distPath, { index: false }));
   const indexHtml = path.join(distPath, 'index.html');
-  app.get(/^\/(?!api|downloads).*/, (req, res) => {
+  app.get(/^\/(?!api|downloads|branding).*/, (req, res) => {
     res.sendFile(indexHtml, (err) => {
       if (err) {
         console.warn('SPA fallback note:', err.message);

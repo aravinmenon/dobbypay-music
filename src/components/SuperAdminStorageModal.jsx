@@ -2,10 +2,11 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { usePlayer } from '../context/PlayerContext';
 import {
   ShieldCheck, CheckCircle2, RefreshCw, X, Search,
-  Mail, Users, UserCheck, Send, Clock, Ban, Zap, RotateCcw, UserX, BarChart3
+  Mail, Users, UserCheck, Send, Clock, Ban, Zap, RotateCcw, UserX, BarChart3, Smartphone
 } from 'lucide-react';
 import { fetchAdminUsers, approveUserAndSendEmail } from '../services/authService';
 import ListeningDashboard from './ListeningDashboard';
+import BrandReleasePanel from './BrandReleasePanel';
 
 function isStaffRole(role) {
   const r = String(role || '').toLowerCase();
@@ -238,7 +239,7 @@ export default function SuperAdminStorageModal() {
                 <h2>Super Admin Control Center</h2>
                 <span className="superadmin-badge">SUPER ADMIN</span>
               </div>
-              <p>Listening dashboard · approve, deactivate, and reactivate customers</p>
+              <p>Listening · approvals · logo &amp; APK release to web</p>
             </div>
           </div>
           <button type="button" className="superadmin-close-btn" onClick={() => setShowSuperAdminModal(false)} aria-label="Close">
@@ -257,6 +258,14 @@ export default function SuperAdminStorageModal() {
           </button>
           <button
             type="button"
+            className={`superadmin-tab-btn ${mainTab === 'brand' ? 'active' : ''}`}
+            onClick={() => setMainTab('brand')}
+          >
+            <Smartphone size={16} />
+            <span>Logo &amp; APK</span>
+          </button>
+          <button
+            type="button"
             className={`superadmin-tab-btn ${mainTab === 'approvals' ? 'active' : ''}`}
             onClick={() => setMainTab('approvals')}
           >
@@ -272,6 +281,10 @@ export default function SuperAdminStorageModal() {
           {mainTab === 'dashboard' ? (
             <div className="sa-user-list" style={{ padding: '12px 20px 20px' }}>
               <ListeningDashboard accent="#f59e0b" />
+            </div>
+          ) : mainTab === 'brand' ? (
+            <div className="sa-user-list" style={{ padding: '12px 20px 20px', overflow: 'auto' }}>
+              <BrandReleasePanel accent="#f59e0b" triggerToast={triggerToast} />
             </div>
           ) : (
             <>

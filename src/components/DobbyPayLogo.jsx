@@ -1,13 +1,35 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import logoImg from '../assets/dobbypay-logo.png';
 import logoSvg from '../assets/dobbypay-logo.svg';
+import { fetchPublicBranding } from '../services/authService';
 
 export default function DobbyPayLogo({ size = 'medium', className = '', onClick, variant = 'auto' }) {
   const isSmall = size === 'small';
   const isLarge = size === 'large';
   const height = isSmall ? '32px' : isLarge ? '56px' : '42px';
-  // Prefer the transparent SVG mark (Dobby Music); PNG for raster callers.
-  const src = variant === 'png' ? logoImg : logoSvg;
+  const bundled = variant === 'png' ? logoImg : logoSvg;
+  const [src, setSrc] = useState(bundled);
+
+  useEffect(() => {
+    let cancelled = false;
+    const apply = async () => {
+      try {
+        const data = await fetchPublicBranding();
+        if (!cancelled && data?.hasCustomLogo && data.logoUrl) {
+          setSrc(data.logoUrl);
+        }
+      } catch (_) {
+        /* keep bundled */
+      }
+    };
+    apply();
+    const onUpdate = () => apply();
+    window.addEventListener('dobby-branding-updated', onUpdate);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('dobby-branding-updated', onUpdate);
+    };
+  }, []);
 
   return (
     <div
@@ -23,6 +45,7 @@ export default function DobbyPayLogo({ size = 'medium', className = '', onClick,
       <img
         src={src}
         alt="Dobby Music"
+        onError={() => setSrc(bundled)}
         style={{
           height,
           width: 'auto',

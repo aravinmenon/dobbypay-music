@@ -27,6 +27,7 @@ import { searchSongsFromApi, fetchDirectorHitsFromApi } from '../services/musicA
 import { fetchAccountLibrary, saveAccountLibrary } from '../services/librarySync';
 import { savePlaybackSession, loadPlaybackSession } from '../services/playbackSession.js';
 import { findYoutubeMusicVideo } from '../services/youtubeMv.js';
+import { findTrackInLanguage, languageMeta } from '../services/songLanguageVariants.js';
 
 const PlayerContext = createContext();
 
@@ -117,6 +118,7 @@ export function PlayerProvider({ children }) {
   const [isMuted, setIsMuted] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
   const [playbackError, setPlaybackError] = useState(null);
+  const [languageSwitchBusy, setLanguageSwitchBusy] = useState(false);
   const [previewEnded, setPreviewEnded] = useState(false);
 
   const [isShuffle, setIsShuffle] = useState(false);
@@ -1702,6 +1704,81 @@ export function PlayerProvider({ children }) {
   setCurrentTime(target);
 };
 
+  /**
+   * Swap the playing song to another language version (same title via Saavn/catalog search).
+   * Keeps listen position when the new stream can seek.
+   */
+  const switchTrackLanguage = async (targetLang) => {
+    const current = currentTrackRef.current || currentTrack;
+    const lang = String(targetLang || '').toLowerCase().trim();
+    if (!current?.title || !lang) {
+      triggerToast('▶️ Play a song first, then pick a language');
+      return { success: false, error: 'no_track' };
+    }
+    const currentLang = String(current.language || '').toLowerCase().trim();
+    if (currentLang === lang) {
+      triggerToast(`Already playing in ${languageMeta(lang).name}`);
+      return { success: true, same: true, track: current };
+    }
+
+    setLanguageSwitchBusy(true);
+    triggerToast(`🔎 Finding ${languageMeta(lang).name} version…`);
+    const savedPosition = audioRef.current?.currentTime || currentTime || 0;
+
+    try {
+      const variant = await findTrackInLanguage(current, lang);
+      if (!variant?.audioUrl && !variant?.title) {
+        triggerToast(`❌ No ${languageMeta(lang).name} version found for "${current.title}"`);
+        return { success: false, error: 'not_found' };
+      }
+
+      const tagged = {
+        ...variant,
+        language: variant.language || lang,
+        switchedFrom: {
+          id: current.id,
+          title: current.title,
+          language: currentLang || null,
+          position: savedPosition,
+        },
+      };
+
+      const activeQueue = queueRef.current?.length ? [...queueRef.current] : [tagged];
+      const idx = queueIndexRef.current >= 0 ? queueIndexRef.current : 0;
+      if (activeQueue.length) {
+        activeQueue[Math.min(idx, activeQueue.length - 1)] = tagged;
+      }
+
+      playTrack(tagged, activeQueue, Math.min(idx, Math.max(0, activeQueue.length - 1)));
+
+      // Restore position after the new source can play
+      const restore = () => {
+        try {
+          const audio = audioRef.current;
+          if (!audio || savedPosition < 2) return;
+          const max = Number(audio.duration || tagged.durationSec || 0);
+          const target = max > 0 ? Math.min(savedPosition, Math.max(0, max - 1)) : savedPosition;
+          audio.currentTime = target;
+          setCurrentTime(target);
+        } catch (_) {}
+      };
+      const audio = audioRef.current;
+      if (audio) {
+        audio.addEventListener('loadedmetadata', restore, { once: true });
+        audio.addEventListener('canplay', restore, { once: true });
+        setTimeout(restore, 1200);
+      }
+
+      triggerToast(`🌐 Now playing in ${languageMeta(lang).name}: ${tagged.title}`);
+      return { success: true, track: tagged, language: lang, position: savedPosition };
+    } catch (err) {
+      triggerToast(`❌ Language switch failed: ${err.message || 'error'}`);
+      return { success: false, error: err.message };
+    } finally {
+      setLanguageSwitchBusy(false);
+    }
+  };
+
 const seekForward10 = () => {
   const cur = audioRef.current?.currentTime || currentTime || 0;
   const maxDur = duration || audioRef.current?.duration || (cur + 10);
@@ -2478,6 +2555,8 @@ const toggleLosslessMode = () => {
         stopTrack,
         playNext,
         playPrev,
+        switchTrackLanguage,
+        languageSwitchBusy,
         seekTo,
         seekForward10,
         seekBackward10,
