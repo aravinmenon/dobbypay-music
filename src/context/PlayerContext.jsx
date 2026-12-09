@@ -21,7 +21,7 @@ import {
   setSongCoverOverride,
 } from '../services/phoneStorage.js';
 import { CURATED_TRACKS } from '../data/indianMusicData';
-import { registerUser, loginUser, getCurrentUser, logoutUser, updateCurrentUserProfile, apiFetch } from '../services/authService';
+import { registerUser, loginUser, getCurrentUser, logoutUser, updateCurrentUserProfile, apiFetch, fetchActiveDesign } from '../services/authService';
 import { recordSongPlay } from '../services/listeningAnalytics';
 import { searchSongsFromApi, fetchDirectorHitsFromApi } from '../services/musicApi';
 import { fetchAccountLibrary, saveAccountLibrary } from '../services/librarySync';
@@ -327,6 +327,32 @@ export function PlayerProvider({ children }) {
       applyThemeCssVars(customTheme.primary, customTheme.secondary);
     }
   }, [themeTemplate, customTheme]);
+
+  // Sync global approved design template across all pages
+  useEffect(() => {
+    let cancelled = false;
+    const applyRemote = (active) => {
+      if (!active?.templateId || cancelled) return;
+      setThemeTemplate(active.templateId);
+      if (active.themeMode === 'light' || active.themeMode === 'dark') {
+        setThemeMode(active.themeMode);
+      }
+      if (active.customColors?.primary) {
+        setCustomTheme(active.customColors);
+        applyThemeCssVars(
+          active.customColors.primary,
+          active.customColors.secondary || active.customColors.primary
+        );
+      }
+    };
+    fetchActiveDesign().then(applyRemote).catch(() => {});
+    const onUpdated = (e) => applyRemote(e.detail);
+    window.addEventListener('dobby-design-updated', onUpdated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('dobby-design-updated', onUpdated);
+    };
+  }, []);
 
   const toggleThemeMode = () => {
     setThemeMode(prev => (prev === 'dark' ? 'light' : 'dark'));

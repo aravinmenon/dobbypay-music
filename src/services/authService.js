@@ -683,6 +683,60 @@ export async function fetchApkBuildStatus() {
   return data;
 }
 
+export async function fetchActiveDesign() {
+  try {
+    const res = await apiFetch('design/active');
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.active) return data.active;
+  } catch (_) {}
+  return null;
+}
+
+export async function requestDesignChange({ templateId, themeMode = 'dark', customColors = null, note = '' }) {
+  const res = await apiFetch('design/request', {
+    method: 'POST',
+    body: JSON.stringify({ templateId, themeMode, customColors, note }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.success === false) {
+    throw new Error(data.error || 'Failed to submit design request');
+  }
+  return data;
+}
+
+export async function fetchAdminDesign() {
+  const res = await apiFetch('admin/design');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.success === false) {
+    throw new Error(data.error || 'Failed to load design settings');
+  }
+  return data;
+}
+
+export async function applyGlobalDesign({ templateId, themeMode = 'dark', customColors = null }) {
+  const res = await apiFetch('admin/design/apply', {
+    method: 'POST',
+    body: JSON.stringify({ templateId, themeMode, customColors }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.success === false) {
+    throw new Error(data.error || 'Failed to apply design');
+  }
+  return data;
+}
+
+export async function reviewDesignRequest(requestId, action) {
+  const res = await apiFetch(`admin/design/requests/${encodeURIComponent(requestId)}/review`, {
+    method: 'POST',
+    body: JSON.stringify({ action }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.success === false) {
+    throw new Error(data.error || 'Failed to review design request');
+  }
+  return data;
+}
+
 /**
  * Fetch all users from MySQL database for Admin/Super Admin inspection
  */

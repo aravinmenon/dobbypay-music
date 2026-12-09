@@ -2,11 +2,12 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { usePlayer } from '../context/PlayerContext';
 import {
   ShieldCheck, CheckCircle2, RefreshCw, X, Search,
-  Mail, Users, UserCheck, Send, Clock, Ban, Zap, RotateCcw, UserX, BarChart3, Smartphone
+  Mail, Users, UserCheck, Send, Clock, Ban, Zap, RotateCcw, UserX, BarChart3, Smartphone, Palette
 } from 'lucide-react';
 import { fetchAdminUsers, approveUserAndSendEmail } from '../services/authService';
 import ListeningDashboard from './ListeningDashboard';
 import BrandReleasePanel from './BrandReleasePanel';
+import DesignApprovalPanel from './DesignApprovalPanel';
 
 function isStaffRole(role) {
   const r = String(role || '').toLowerCase();
@@ -266,6 +267,14 @@ export default function SuperAdminStorageModal() {
           </button>
           <button
             type="button"
+            className={`superadmin-tab-btn ${mainTab === 'design' ? 'active' : ''}`}
+            onClick={() => setMainTab('design')}
+          >
+            <Palette size={16} />
+            <span>Design Templates</span>
+          </button>
+          <button
+            type="button"
             className={`superadmin-tab-btn ${mainTab === 'approvals' ? 'active' : ''}`}
             onClick={() => setMainTab('approvals')}
           >
@@ -285,6 +294,10 @@ export default function SuperAdminStorageModal() {
           ) : mainTab === 'brand' ? (
             <div className="sa-user-list" style={{ padding: '12px 20px 20px', overflow: 'auto' }}>
               <BrandReleasePanel accent="#f59e0b" triggerToast={triggerToast} />
+            </div>
+          ) : mainTab === 'design' ? (
+            <div className="sa-user-list" style={{ padding: '12px 20px 20px', overflow: 'auto' }}>
+              <DesignApprovalPanel accent="#f59e0b" triggerToast={triggerToast} />
             </div>
           ) : (
             <>

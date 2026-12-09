@@ -19,9 +19,16 @@ import {
   notifyWhatsApp,
 } from './whatsappService.js';
 import { applySecurity, apiLimiter, authLimiter } from './middleware/security.js';
-import { optionalAuth, requireStaff } from './middleware/authJwt.js';
+import { optionalAuth, requireAuth, requireStaff } from './middleware/authJwt.js';
 import { registerAuthSecurityRoutes, issueSessionTokens } from './routes/authSecurity.js';
 import { writeAuditLog } from './services/auditService.js';
+import {
+  getActiveDesign,
+  getAdminDesignState,
+  applyGlobalDesign,
+  createDesignRequest,
+  reviewDesignRequest,
+} from './designService.js';
 import multer from 'multer';
 import {
   getBranding,
@@ -341,6 +348,71 @@ app.post('/api/admin/apk/generate', requireStaff, (req, res) => {
 
 app.get('/api/admin/apk/build-status', requireStaff, (_req, res) => {
   return res.json({ success: true, ...getApkBuildStatus() });
+});
+
+// ─── Global Design Template + User Request / Admin Approval ───
+app.get('/api/design/active', (_req, res) => {
+  return res.json({ success: true, active: getActiveDesign() });
+});
+
+app.post('/api/design/request', requireAuth, (req, res) => {
+  try {
+    const request = createDesignRequest({
+      user: req.auth,
+      templateId: req.body?.templateId,
+      themeMode: req.body?.themeMode,
+      customColors: req.body?.customColors,
+      note: req.body?.note,
+    });
+    return res.json({
+      success: true,
+      request,
+      message: 'Design request sent to Admin / Super Admin for approval.',
+    });
+  } catch (err) {
+    return res.status(err.status || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/admin/design', requireStaff, (_req, res) => {
+  const state = getAdminDesignState();
+  return res.json({ success: true, ...state });
+});
+
+app.post('/api/admin/design/apply', requireStaff, (req, res) => {
+  try {
+    const actor = req.auth?.name || req.auth?.email || 'Admin';
+    const active = applyGlobalDesign({
+      templateId: req.body?.templateId,
+      themeMode: req.body?.themeMode,
+      customColors: req.body?.customColors,
+      actor,
+    });
+    return res.json({ success: true, active, message: `Applied ${active.templateId} to all pages.` });
+  } catch (err) {
+    return res.status(err.status || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/admin/design/requests/:id/review', requireStaff, (req, res) => {
+  try {
+    const actor = req.auth?.name || req.auth?.email || 'Admin';
+    const result = reviewDesignRequest({
+      requestId: req.params.id,
+      action: req.body?.action,
+      actor,
+    });
+    return res.json({
+      success: true,
+      ...result,
+      message:
+        req.body?.action === 'approve'
+          ? `Approved & applied ${result.active.templateId} to all pages.`
+          : 'Design request rejected.',
+    });
+  } catch (err) {
+    return res.status(err.status || 500).json({ success: false, error: err.message });
+  }
 });
 
 /** Dev/admin test: POST { to, subject?, text? } */

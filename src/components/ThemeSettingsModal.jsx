@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { usePlayer } from '../context/PlayerContext';
-import { X, Sun, Moon, Check, Sparkles, Palette, Pipette } from 'lucide-react';
+import { X, Sun, Moon, Check, Sparkles, Palette, Pipette, Send } from 'lucide-react';
+import { requestDesignChange, applyGlobalDesign } from '../services/authService';
 
 export const THEME_TEMPLATES = [
   {
@@ -69,11 +70,16 @@ export default function ThemeSettingsModal() {
     setThemeTemplateAction,
     customTheme,
     setCustomThemeAction,
+    isAdminRole,
+    isSuperAdminRole,
     triggerToast
   } = usePlayer();
 
+  const isStaff = isAdminRole || isSuperAdminRole;
   const [primary, setPrimary] = useState(customTheme?.primary || '#1DB954');
   const [secondary, setSecondary] = useState(customTheme?.secondary || '#1ED760');
+  const [selectedForRequest, setSelectedForRequest] = useState(themeTemplate || 'dobbypay');
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (customTheme?.primary) setPrimary(customTheme.primary);
@@ -90,6 +96,7 @@ export default function ThemeSettingsModal() {
   };
 
   const handleSelectTemplate = (tplId) => {
+    setSelectedForRequest(tplId);
     if (tplId === 'custom') {
       setCustomThemeAction({ primary, secondary });
       triggerToast('Custom theme active — edit colors below');
@@ -103,7 +110,28 @@ export default function ThemeSettingsModal() {
       });
       setPrimary(found.primaryColor);
       setSecondary(found.secondaryColor);
-      triggerToast(`Applied: ${found.name}`);
+      triggerToast(isStaff ? `Previewing ${found.name} — click Apply to All Pages` : `Selected ${found.name} — click Request Admin Approval`);
+    }
+  };
+
+  const handleGlobalOrRequest = async () => {
+    setSubmitting(true);
+    try {
+      const tplId = selectedForRequest || themeTemplate || 'dobbypay';
+      const colors = { primary, secondary };
+      if (isStaff) {
+        const res = await applyGlobalDesign({ templateId: tplId, themeMode, customColors: colors });
+        window.dispatchEvent(new CustomEvent('dobby-design-updated', { detail: res.active }));
+        triggerToast(`🎨 Applied "${tplId}" to all pages`);
+      } else {
+        const res = await requestDesignChange({ templateId: tplId, themeMode, customColors: colors });
+        triggerToast(res.message || '📩 Design request sent to Admin for approval');
+      }
+      setShowThemeModal(false);
+    } catch (err) {
+      triggerToast(`❌ ${err.message || 'Action failed'}`);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -278,11 +306,27 @@ export default function ThemeSettingsModal() {
 
         <div className="theme-modal-footer">
           <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-            Saved on this device
+            {isStaff ? 'Admin: apply to all pages' : 'User: requires Admin approval'}
           </div>
-          <button className="theme-save-btn" onClick={() => setShowThemeModal(false)}>
-            Done
-          </button>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              type="button"
+              className="theme-save-btn"
+              disabled={submitting}
+              onClick={handleGlobalOrRequest}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            >
+              <Send size={14} />
+              {submitting
+                ? 'Saving…'
+                : isStaff
+                  ? 'Apply to All Pages'
+                  : 'Request Admin Approval'}
+            </button>
+            <button className="theme-save-btn" onClick={() => setShowThemeModal(false)} style={{ opacity: 0.75 }}>
+              Close
+            </button>
+          </div>
         </div>
       </div>
     </div>

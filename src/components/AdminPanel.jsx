@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Shield, X, RefreshCw, Search, Clock, UserCheck, Users, Mail,
-  Send, Ban, CheckCircle2, BarChart3, Smartphone
+  Send, Ban, CheckCircle2, BarChart3, Smartphone, Palette
 } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
 import { fetchAdminUsers, approveUserAndSendEmail } from '../services/authService';
 import ListeningDashboard from './ListeningDashboard';
 import BrandReleasePanel from './BrandReleasePanel';
+import DesignApprovalPanel from './DesignApprovalPanel';
 
 function isStaffRole(role) {
   const r = String(role || '').toLowerCase();
@@ -159,6 +160,10 @@ export default function AdminPanel() {
             <Smartphone size={14} style={{ marginRight: 4, verticalAlign: 'middle' }} />
             Logo &amp; APK
           </button>
+          <button type="button" className={tab === 'design' ? 'active' : ''} onClick={() => setTab('design')}>
+            <Palette size={14} style={{ marginRight: 4, verticalAlign: 'middle' }} />
+            Design Templates
+          </button>
           <button type="button" className={tab === 'adminQ' ? 'active' : ''} onClick={() => setTab('adminQ')}>
             Pending Admin Review
             {adminQueue.length > 0 && <span className="staff-tab-badge">{adminQueue.length}</span>}
@@ -179,6 +184,10 @@ export default function AdminPanel() {
         ) : tab === 'brand' ? (
           <div className="staff-list">
             <BrandReleasePanel accent="#FF6B00" triggerToast={triggerToast} />
+          </div>
+        ) : tab === 'design' ? (
+          <div className="staff-list">
+            <DesignApprovalPanel accent="#FF6B00" triggerToast={triggerToast} />
           </div>
         ) : (
           <>
