@@ -180,7 +180,22 @@ export function resolveApiUrl(base, endpoint) {
  *   without attempting to bypass the hosting provider's security layer.
  * - Explicitly handles network errors, timeouts, and non-JSON responses.
  */
+/**
+ * Public API wrapper: if the access token has expired (401), refresh it once
+ * with the stored refresh token and retry the original request.
+ */
 export async function apiFetch(endpoint, options = {}) {
+  const res = await apiFetchOnce(endpoint, options);
+  const isAuthCall = /\/auth\/(login|refresh|signup|register)\b/.test(String(endpoint));
+  if (res?.status !== 401 || isAuthCall || !getRefreshToken()) return res;
+
+  const refreshed = await refreshAccessToken();
+  if (!refreshed.success) return res;
+  // authHeaders() re-reads the new access token from storage on the retry.
+  return apiFetchOnce(endpoint, options);
+}
+
+async function apiFetchOnce(endpoint, options = {}) {
   const base = getApiBase();
   let url = resolveApiUrl(base, endpoint);
 

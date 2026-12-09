@@ -47,7 +47,148 @@ export const THEME_TEMPLATES = [
     primaryColor: '#F59E0B',
     secondaryColor: '#EF4444',
     gradient: 'linear-gradient(135deg, #F59E0B 0%, #EF4444 100%)',
-    badge: 'Warm'
+    badge: 'Warm',
+    defaultMode: 'dark'
+  },
+  {
+    id: 'sona-violet',
+    name: 'Sona Violet',
+    description: 'Deep purple glow + indigo pills',
+    primaryColor: '#6C5CE7',
+    secondaryColor: '#A855F7',
+    gradient: 'linear-gradient(135deg, #6C5CE7 0%, #2E1065 100%)',
+    badge: 'UI #1',
+    defaultMode: 'dark'
+  },
+  {
+    id: 'sky-glass',
+    name: 'Sky Glass',
+    description: 'Frosted sky blue glass cards',
+    primaryColor: '#38BDF8',
+    secondaryColor: '#60A5FA',
+    gradient: 'linear-gradient(135deg, #7DD3FC 0%, #3B82F6 100%)',
+    badge: 'UI #2',
+    defaultMode: 'dark'
+  },
+  {
+    id: 'coral-pulse',
+    name: 'Coral Pulse',
+    description: 'Vibrant coral red + clean cards',
+    primaryColor: '#FF5E62',
+    secondaryColor: '#FF8A65',
+    gradient: 'linear-gradient(135deg, #FF5E62 0%, #FF7B54 100%)',
+    badge: 'UI #3',
+    defaultMode: 'light'
+  },
+  {
+    id: 'panda-noir',
+    name: 'Panda Noir',
+    description: 'Obsidian dark + neon violet pill',
+    primaryColor: '#8B5CF6',
+    secondaryColor: '#06B6D4',
+    gradient: 'linear-gradient(135deg, #0F172A 0%, #7C3AED 100%)',
+    badge: 'UI #4',
+    defaultMode: 'dark'
+  },
+  {
+    id: 'vinyl-minimal',
+    name: 'Vinyl Minimal',
+    description: 'Studio white + monochrome ink',
+    primaryColor: '#111827',
+    secondaryColor: '#4B5563',
+    gradient: 'linear-gradient(135deg, #F8FAFC 0%, #CBD5E1 100%)',
+    badge: 'UI #5',
+    defaultMode: 'light'
+  },
+  {
+    id: 'warm-dusk',
+    name: 'Warm Dusk',
+    description: 'Dark espresso + peach-pink glow',
+    primaryColor: '#FF8A65',
+    secondaryColor: '#F06292',
+    gradient: 'linear-gradient(135deg, #FF8A65 0%, #F06292 100%)',
+    badge: 'UI #6',
+    defaultMode: 'dark'
+  },
+  {
+    id: 'royal-cobalt',
+    name: 'Royal Cobalt',
+    description: 'Bold royal blue + crisp accents',
+    primaryColor: '#2563EB',
+    secondaryColor: '#60A5FA',
+    gradient: 'linear-gradient(135deg, #1D4ED8 0%, #3B82F6 100%)',
+    badge: 'UI #7',
+    defaultMode: 'dark'
+  },
+  {
+    id: 'neon-orchid',
+    name: 'Neon Orchid',
+    description: 'Magenta to deep indigo gradient',
+    primaryColor: '#D946EF',
+    secondaryColor: '#6366F1',
+    gradient: 'linear-gradient(135deg, #D946EF 0%, #4F46E5 100%)',
+    badge: 'UI #8',
+    defaultMode: 'dark'
+  },
+  {
+    id: 'amber-studio',
+    name: 'Amber Studio',
+    description: 'Matte slate + bold gold controls',
+    primaryColor: '#FACC15',
+    secondaryColor: '#F59E0B',
+    gradient: 'linear-gradient(135deg, #1F2937 0%, #FACC15 100%)',
+    badge: 'UI #9',
+    defaultMode: 'dark'
+  },
+  {
+    id: 'echo-aurora',
+    name: 'Echo Aurora',
+    description: 'Deep plum + lavender-mint glow',
+    primaryColor: '#8B5CF6',
+    secondaryColor: '#34D399',
+    gradient: 'linear-gradient(135deg, #8B5CF6 0%, #34D399 100%)',
+    badge: 'UI #10',
+    defaultMode: 'dark'
+  },
+  {
+    id: 'crimson-clean',
+    name: 'Crimson Clean',
+    description: 'Crisp white + cherry red player',
+    primaryColor: '#EF4444',
+    secondaryColor: '#F43F5E',
+    gradient: 'linear-gradient(135deg, #EF4444 0%, #FB7185 100%)',
+    badge: 'UI #11',
+    defaultMode: 'light'
+  },
+  {
+    id: 'holo-glass',
+    name: 'Holo Glass',
+    description: 'Holographic cyan-pink glass UI',
+    primaryColor: '#EC4899',
+    secondaryColor: '#38BDF8',
+    gradient: 'linear-gradient(135deg, #38BDF8 0%, #EC4899 50%, #A855F7 100%)',
+    badge: 'UI #12',
+    defaultMode: 'dark'
+  },
+  {
+    id: 'clean-air',
+    name: 'Clean Air',
+    description: 'Pure white + sky-blue pills',
+    primaryColor: '#0EA5E9',
+    secondaryColor: '#38BDF8',
+    gradient: 'linear-gradient(135deg, #E0F2FE 0%, #0EA5E9 100%)',
+    badge: 'UI #13',
+    defaultMode: 'light'
+  },
+  {
+    id: 'discover-dark',
+    name: 'Discover Dark',
+    description: 'Charcoal dark + emerald banner',
+    primaryColor: '#1DB954',
+    secondaryColor: '#10B981',
+    gradient: 'linear-gradient(135deg, #1E293B 0%, #1DB954 100%)',
+    badge: 'UI #14',
+    defaultMode: 'dark'
   },
   {
     id: 'custom',
@@ -104,6 +245,9 @@ export default function ThemeSettingsModal() {
     }
     const found = THEME_TEMPLATES.find(t => t.id === tplId);
     if (found) {
+      if (found.defaultMode && found.defaultMode !== themeMode) {
+        toggleThemeMode();
+      }
       setThemeTemplateAction(tplId, {
         primary: found.primaryColor,
         secondary: found.secondaryColor,
@@ -118,13 +262,15 @@ export default function ThemeSettingsModal() {
     setSubmitting(true);
     try {
       const tplId = selectedForRequest || themeTemplate || 'dobbypay';
+      const found = THEME_TEMPLATES.find(t => t.id === tplId);
+      const effectiveMode = found?.defaultMode || themeMode;
       const colors = { primary, secondary };
       if (isStaff) {
-        const res = await applyGlobalDesign({ templateId: tplId, themeMode, customColors: colors });
+        const res = await applyGlobalDesign({ templateId: tplId, themeMode: effectiveMode, customColors: colors });
         window.dispatchEvent(new CustomEvent('dobby-design-updated', { detail: res.active }));
-        triggerToast(`🎨 Applied "${tplId}" to all pages`);
+        triggerToast(`🎨 Applied "${found?.name || tplId}" to all pages`);
       } else {
-        const res = await requestDesignChange({ templateId: tplId, themeMode, customColors: colors });
+        const res = await requestDesignChange({ templateId: tplId, themeMode: effectiveMode, customColors: colors });
         triggerToast(res.message || '📩 Design request sent to Admin for approval');
       }
       setShowThemeModal(false);

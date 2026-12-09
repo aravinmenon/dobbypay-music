@@ -44,7 +44,7 @@ export default function DesignApprovalPanel({ accent = '#FF6B00', triggerToast }
     try {
       const res = await applyGlobalDesign({
         templateId: tpl.id,
-        themeMode: active?.themeMode || 'dark',
+        themeMode: tpl.defaultMode || active?.themeMode || 'dark',
         customColors: { primary: tpl.primaryColor, secondary: tpl.secondaryColor },
       });
       setActive(res.active);

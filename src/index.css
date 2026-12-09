@@ -5753,6 +5753,238 @@ body.in-pip-mode .spotify-floating-title {
   --border-focus: rgba(245, 158, 11, 0.5);
 }
 
+/* 6. UI #1 — Sona Violet */
+:root[data-template="sona-violet"], [data-template="sona-violet"] {
+  --bg-base: #0E081C;
+  --bg-surface: #160E2B;
+  --bg-card: #1F153B;
+  --bg-card-hover: #2A1D4E;
+  --bg-elevated: #281B49;
+  --dobby-orange: #6C5CE7;
+  --dobby-orange-hover: #8B5CF6;
+  --dobby-orange-glow: rgba(108, 92, 231, 0.45);
+  --dobby-gradient: linear-gradient(135deg, #6C5CE7 0%, #A855F7 100%);
+  --dobby-card-gradient: linear-gradient(135deg, #6C5CE7 0%, #4C1D95 100%);
+  --spotify-green: #6C5CE7;
+  --spotify-green-hover: #8B5CF6;
+  --spotify-green-glow: rgba(108, 92, 231, 0.35);
+  --border-focus: rgba(139, 92, 246, 0.55);
+}
+
+/* 7. UI #2 — Sky Glass */
+:root[data-template="sky-glass"], [data-template="sky-glass"] {
+  --bg-base: #1D4E89;
+  --bg-surface: #2563A8;
+  --bg-card: rgba(255, 255, 255, 0.14);
+  --bg-card-hover: rgba(255, 255, 255, 0.22);
+  --bg-elevated: #2E73BF;
+  --dobby-orange: #38BDF8;
+  --dobby-orange-hover: #7DD3FC;
+  --dobby-orange-glow: rgba(56, 189, 248, 0.45);
+  --dobby-gradient: linear-gradient(135deg, #7DD3FC 0%, #3B82F6 100%);
+  --dobby-card-gradient: linear-gradient(135deg, #38BDF8 0%, #2563EB 100%);
+  --spotify-green: #38BDF8;
+  --spotify-green-hover: #7DD3FC;
+  --spotify-green-glow: rgba(56, 189, 248, 0.35);
+  --border-focus: rgba(125, 211, 252, 0.6);
+}
+
+/* 8. UI #3 — Coral Pulse */
+:root[data-template="coral-pulse"], [data-template="coral-pulse"] {
+  --dobby-orange: #FF5E62;
+  --dobby-orange-hover: #FF7B54;
+  --dobby-orange-glow: rgba(255, 94, 98, 0.45);
+  --dobby-gradient: linear-gradient(135deg, #FF5E62 0%, #FF7B54 100%);
+  --dobby-card-gradient: linear-gradient(135deg, #FF5E62 0%, #FF8A65 100%);
+  --spotify-green: #FF5E62;
+  --spotify-green-hover: #FF7B54;
+  --spotify-green-glow: rgba(255, 94, 98, 0.35);
+  --border-focus: rgba(255, 94, 98, 0.5);
+}
+
+/* 9. UI #4 — Panda Noir */
+:root[data-template="panda-noir"], [data-template="panda-noir"] {
+  --bg-base: #060913;
+  --bg-surface: #0C1222;
+  --bg-card: #121A2F;
+  --bg-card-hover: #1A2542;
+  --bg-elevated: #172038;
+  --dobby-orange: #8B5CF6;
+  --dobby-orange-hover: #06B6D4;
+  --dobby-orange-glow: rgba(139, 92, 246, 0.45);
+  --dobby-gradient: linear-gradient(135deg, #7C3AED 0%, #06B6D4 100%);
+  --dobby-card-gradient: linear-gradient(135deg, #7C3AED 0%, #2563EB 100%);
+  --spotify-green: #8B5CF6;
+  --spotify-green-hover: #06B6D4;
+  --spotify-green-glow: rgba(139, 92, 246, 0.35);
+  --border-focus: rgba(139, 92, 246, 0.55);
+}
+
+/* 10. UI #5 — Vinyl Minimal */
+:root[data-template="vinyl-minimal"], [data-template="vinyl-minimal"] {
+  --dobby-orange: #111827;
+  --dobby-orange-hover: #374151;
+  --dobby-orange-glow: rgba(17, 24, 39, 0.25);
+  --dobby-gradient: linear-gradient(135deg, #111827 0%, #4B5563 100%);
+  --dobby-card-gradient: linear-gradient(135deg, #1F2937 0%, #4B5563 100%);
+  --spotify-green: #111827;
+  --spotify-green-hover: #374151;
+  --spotify-green-glow: rgba(17, 24, 39, 0.2);
+  --border-focus: rgba(17, 24, 39, 0.4);
+}
+
+/* 11. UI #6 — Warm Dusk */
+:root[data-template="warm-dusk"], [data-template="warm-dusk"] {
+  --bg-base: #13111C;
+  --bg-surface: #1B1726;
+  --bg-card: #241F33;
+  --bg-card-hover: #2E2842;
+  --bg-elevated: #2A243B;
+  --dobby-orange: #FF8A65;
+  --dobby-orange-hover: #F06292;
+  --dobby-orange-glow: rgba(255, 138, 101, 0.45);
+  --dobby-gradient: linear-gradient(135deg, #FF8A65 0%, #F06292 100%);
+  --dobby-card-gradient: linear-gradient(135deg, #FF8A65 0%, #EC407A 100%);
+  --spotify-green: #FF8A65;
+  --spotify-green-hover: #F06292;
+  --spotify-green-glow: rgba(255, 138, 101, 0.35);
+  --border-focus: rgba(255, 138, 101, 0.55);
+}
+
+/* 12. UI #7 — Royal Cobalt */
+:root[data-template="royal-cobalt"], [data-template="royal-cobalt"] {
+  --bg-base: #0F2666;
+  --bg-surface: #153385;
+  --bg-card: #1C42A8;
+  --bg-card-hover: #2450C7;
+  --bg-elevated: #1E46B5;
+  --dobby-orange: #60A5FA;
+  --dobby-orange-hover: #93C5FD;
+  --dobby-orange-glow: rgba(96, 165, 250, 0.45);
+  --dobby-gradient: linear-gradient(135deg, #2563EB 0%, #60A5FA 100%);
+  --dobby-card-gradient: linear-gradient(135deg, #1D4ED8 0%, #3B82F6 100%);
+  --spotify-green: #60A5FA;
+  --spotify-green-hover: #93C5FD;
+  --spotify-green-glow: rgba(96, 165, 250, 0.35);
+  --border-focus: rgba(96, 165, 250, 0.55);
+}
+
+/* 13. UI #8 — Neon Orchid */
+:root[data-template="neon-orchid"], [data-template="neon-orchid"] {
+  --bg-base: #1E0B36;
+  --bg-surface: #2B104D;
+  --bg-card: #381563;
+  --bg-card-hover: #471B7D;
+  --bg-elevated: #3E176E;
+  --dobby-orange: #D946EF;
+  --dobby-orange-hover: #F0ABFC;
+  --dobby-orange-glow: rgba(217, 70, 239, 0.45);
+  --dobby-gradient: linear-gradient(135deg, #D946EF 0%, #4F46E5 100%);
+  --dobby-card-gradient: linear-gradient(135deg, #E879F9 0%, #6366F1 100%);
+  --spotify-green: #D946EF;
+  --spotify-green-hover: #F0ABFC;
+  --spotify-green-glow: rgba(217, 70, 239, 0.35);
+  --border-focus: rgba(217, 70, 239, 0.55);
+}
+
+/* 14. UI #9 — Amber Studio */
+:root[data-template="amber-studio"], [data-template="amber-studio"] {
+  --bg-base: #14161B;
+  --bg-surface: #1C1F26;
+  --bg-card: #242832;
+  --bg-card-hover: #2E3340;
+  --bg-elevated: #282D38;
+  --dobby-orange: #FACC15;
+  --dobby-orange-hover: #FDE047;
+  --dobby-orange-glow: rgba(250, 204, 21, 0.4);
+  --dobby-gradient: linear-gradient(135deg, #FACC15 0%, #F59E0B 100%);
+  --dobby-card-gradient: linear-gradient(135deg, #FACC15 0%, #D97706 100%);
+  --spotify-green: #FACC15;
+  --spotify-green-hover: #FDE047;
+  --spotify-green-glow: rgba(250, 204, 21, 0.35);
+  --border-focus: rgba(250, 204, 21, 0.55);
+}
+
+/* 15. UI #10 — Echo Aurora */
+:root[data-template="echo-aurora"], [data-template="echo-aurora"] {
+  --bg-base: #100C1A;
+  --bg-surface: #181326;
+  --bg-card: #211A36;
+  --bg-card-hover: #2C2347;
+  --bg-elevated: #261E3D;
+  --dobby-orange: #8B5CF6;
+  --dobby-orange-hover: #34D399;
+  --dobby-orange-glow: rgba(139, 92, 246, 0.45);
+  --dobby-gradient: linear-gradient(135deg, #8B5CF6 0%, #34D399 100%);
+  --dobby-card-gradient: linear-gradient(135deg, #7C3AED 0%, #10B981 100%);
+  --spotify-green: #34D399;
+  --spotify-green-hover: #6EE7B7;
+  --spotify-green-glow: rgba(52, 211, 153, 0.35);
+  --border-focus: rgba(139, 92, 246, 0.55);
+}
+
+/* 16. UI #11 — Crimson Clean */
+:root[data-template="crimson-clean"], [data-template="crimson-clean"] {
+  --dobby-orange: #EF4444;
+  --dobby-orange-hover: #F87171;
+  --dobby-orange-glow: rgba(239, 68, 68, 0.4);
+  --dobby-gradient: linear-gradient(135deg, #EF4444 0%, #F43F5E 100%);
+  --dobby-card-gradient: linear-gradient(135deg, #EF4444 0%, #DC2626 100%);
+  --spotify-green: #EF4444;
+  --spotify-green-hover: #F87171;
+  --spotify-green-glow: rgba(239, 68, 68, 0.35);
+  --border-focus: rgba(239, 68, 68, 0.5);
+}
+
+/* 17. UI #12 — Holo Glass */
+:root[data-template="holo-glass"], [data-template="holo-glass"] {
+  --bg-base: #191338;
+  --bg-surface: #231B4F;
+  --bg-card: rgba(255, 255, 255, 0.11);
+  --bg-card-hover: rgba(255, 255, 255, 0.18);
+  --bg-elevated: #2D2266;
+  --dobby-orange: #EC4899;
+  --dobby-orange-hover: #38BDF8;
+  --dobby-orange-glow: rgba(236, 72, 153, 0.45);
+  --dobby-gradient: linear-gradient(135deg, #38BDF8 0%, #EC4899 50%, #A855F7 100%);
+  --dobby-card-gradient: linear-gradient(135deg, #38BDF8 0%, #EC4899 100%);
+  --spotify-green: #38BDF8;
+  --spotify-green-hover: #EC4899;
+  --spotify-green-glow: rgba(56, 189, 248, 0.35);
+  --border-focus: rgba(236, 72, 153, 0.55);
+}
+
+/* 18. UI #13 — Clean Air */
+:root[data-template="clean-air"], [data-template="clean-air"] {
+  --dobby-orange: #0EA5E9;
+  --dobby-orange-hover: #38BDF8;
+  --dobby-orange-glow: rgba(14, 165, 233, 0.35);
+  --dobby-gradient: linear-gradient(135deg, #0EA5E9 0%, #38BDF8 100%);
+  --dobby-card-gradient: linear-gradient(135deg, #0284C7 0%, #0EA5E9 100%);
+  --spotify-green: #0EA5E9;
+  --spotify-green-hover: #38BDF8;
+  --spotify-green-glow: rgba(14, 165, 233, 0.3);
+  --border-focus: rgba(14, 165, 233, 0.5);
+}
+
+/* 19. UI #14 — Discover Dark */
+:root[data-template="discover-dark"], [data-template="discover-dark"] {
+  --bg-base: #0B0D11;
+  --bg-surface: #12151C;
+  --bg-card: #191D26;
+  --bg-card-hover: #232936;
+  --bg-elevated: #1E2430;
+  --dobby-orange: #1DB954;
+  --dobby-orange-hover: #1ED760;
+  --dobby-orange-glow: rgba(29, 185, 84, 0.45);
+  --dobby-gradient: linear-gradient(135deg, #1DB954 0%, #10B981 100%);
+  --dobby-card-gradient: linear-gradient(135deg, #1E3A8A 0%, #1DB954 100%);
+  --spotify-green: #1DB954;
+  --spotify-green-hover: #1ED760;
+  --spotify-green-glow: rgba(29, 185, 84, 0.35);
+  --border-focus: rgba(29, 185, 84, 0.55);
+}
+
 /* Custom colors are applied via inline CSS variables from PlayerContext */
 
 /* ==========================================================================
