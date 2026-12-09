@@ -335,29 +335,7 @@ export default function AuthGate() {
             Stream Indian hits on a cloud Express API — resume where you left off, tip artists,
             and manage approvals from the web console.
           </p>
-          {apkReleases.latest && (
-            <div className="auth-apk-panel auth-apk-panel--hero">
-              <div className="auth-apk-panel-title">
-                <Smartphone size={16} />
-                <span>Get the Android app</span>
-              </div>
-              <div className="auth-apk-actions">
-                <a
-                  className="auth-apk-btn auth-apk-btn--latest"
-                  href={apkReleases.latest.latestUrl || apkReleases.latest.url}
-                  download={apkReleases.latest.file || 'dobby-music-latest.apk'}
-                >
-                  <Download size={16} />
-                  <span>
-                    Latest {apkReleases.latest.label}
-                    {formatApkSize(apkReleases.latest.sizeBytes)
-                      ? ` · ${formatApkSize(apkReleases.latest.sizeBytes)}`
-                      : ''}
-                  </span>
-                </a>
-              </div>
-            </div>
-          )}
+          {/* Android APK download section hidden */}
         </div>
       </div>
 
