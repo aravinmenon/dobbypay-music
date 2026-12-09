@@ -683,8 +683,33 @@ export async function fetchActorHitsFromApi(actorName, limit = 500, language = '
   ];
 
   const bestByKey = new Map();
+  const normName = cleanName.toLowerCase();
+  const isStrictActorMatch = (track) => {
+    if (!track) return false;
+    const tLang = String(track.language || '').trim().toLowerCase();
+    // 1. Strictly enforce the actor's language when known (blocks English/French/Konkani leaks)
+    if (effectiveLang && effectiveLang !== 'all' && tLang && tLang !== effectiveLang) {
+      return false;
+    }
+    // 2. Reject bloated compilation/medley tracks with 8+ random credited singers
+    const artistStr = String(track.artist || track.singers || '');
+    if (artistStr.split(',').length > 7) {
+      return false;
+    }
+    // 3. Reject obvious non-actor remixes/medleys unless the full actor name is in title/album
+    const hay = `${track.title || ''} ${artistStr} ${track.album || ''} ${track.film || ''}`.toLowerCase();
+    if (/\b(irish medley|pingpong remix|santa on the way|christmas)\b/i.test(hay)) {
+      return false;
+    }
+    // If track has no language metadata, require the full actor name to appear
+    if (!tLang && !hay.includes(normName)) {
+      return false;
+    }
+    return true;
+  };
+
   const pushTrack = (track) => {
-    if (!track) return;
+    if (!isStrictActorMatch(track)) return;
     const key = uniqueSongKey(track);
     if (!key) return;
     const normalized = {
@@ -698,10 +723,10 @@ export async function fetchActorHitsFromApi(actorName, limit = 500, language = '
     }
   };
 
-  // Local curated matches (artist / album / title mention)
+  // Local curated matches (strict actor name + language)
   const localHits = (filterTracks({ searchQuery: cleanName }) || []).filter((t) => {
     const hay = `${t.title || ''} ${t.artist || ''} ${t.album || ''} ${t.film || ''}`.toLowerCase();
-    return hay.includes(cleanName.toLowerCase().split(' ')[0]);
+    return hay.includes(normName) && isStrictActorMatch(t);
   });
   localHits.forEach(pushTrack);
 
@@ -710,7 +735,7 @@ export async function fetchActorHitsFromApi(actorName, limit = 500, language = '
     for (let i = 0; i < queries.length; i += chunkSize) {
       const chunk = queries.slice(i, i + chunkSize);
       const settled = await Promise.allSettled(
-        chunk.map((q) => searchFromJioSaavn(q, 80, 'all'))
+        chunk.map((q) => searchFromJioSaavn(q, 80, effectiveLang))
       );
       for (const result of settled) {
         if (result.status === 'fulfilled' && Array.isArray(result.value)) {

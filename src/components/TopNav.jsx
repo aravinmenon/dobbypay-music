@@ -92,25 +92,30 @@ export default function TopNav() {
       </div>
 
       <div className="topbar-right" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        {/* DobbyPay Wallet Balance Button */}
-        <button
-          className="dobby-topbar-wallet-btn"
-          onClick={() => setShowWalletModal(true)}
-          title="Open DobbyPay Wallet"
-        >
-          <Zap size={16} fill="var(--spotify-green)" color="var(--spotify-green)" />
-          <span style={{ fontWeight: 800, color: '#FFFFFF' }}>${dobbyWallet.balance.toFixed(2)}</span>
-          <span className="dobby-pts-badge hide-mobile">{dobbyWallet.points} ⚡</span>
-        </button>
+        {/* Wallet & VIP buttons hidden — set to true to re-enable in future */}
+        {false && (
+          <>
+            {/* DobbyPay Wallet Balance Button */}
+            <button
+              className="dobby-topbar-wallet-btn"
+              onClick={() => setShowWalletModal(true)}
+              title="Open DobbyPay Wallet"
+            >
+              <Zap size={16} fill="var(--spotify-green)" color="var(--spotify-green)" />
+              <span style={{ fontWeight: 800, color: '#FFFFFF' }}>${dobbyWallet.balance.toFixed(2)}</span>
+              <span className="dobby-pts-badge hide-mobile">{dobbyWallet.points} ⚡</span>
+            </button>
 
-        {/* DobbyPay Hi-Fi Premium Pass Button */}
-        <button
-          className="dobby-topbar-vip-btn hide-mobile"
-          onClick={() => setShowWalletModal(true)}
-        >
-          <Sparkles size={16} color="#000000" />
-          <span>DobbyPay VIP</span>
-        </button>
+            {/* DobbyPay Hi-Fi Premium Pass Button */}
+            <button
+              className="dobby-topbar-vip-btn hide-mobile"
+              onClick={() => setShowWalletModal(true)}
+            >
+              <Sparkles size={16} color="#000000" />
+              <span>DobbyPay VIP</span>
+            </button>
+          </>
+        )}
 
         {isAdminRole && (
           <button

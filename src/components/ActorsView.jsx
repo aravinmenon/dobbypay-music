@@ -79,9 +79,12 @@ export default function ActorsView() {
     setCurrentPage(1);
 
     const needle = selectedActor.toLowerCase();
+    const actorLang = String(activeActor.language || '').toLowerCase();
     const localHits = CURATED_TRACKS.filter((t) => {
+      const tLang = String(t.language || '').toLowerCase();
+      if (actorLang && tLang && tLang !== actorLang) return false;
       const hay = `${t.title || ''} ${t.artist || ''} ${t.album || ''} ${t.film || ''}`.toLowerCase();
-      return hay.includes(needle.split(' ')[0]) || hay.includes(needle);
+      return hay.includes(needle);
     });
     const uniqueLocal = dedupeTracksBySong(localHits);
     if (uniqueLocal.length) setActorTracks(uniqueLocal);

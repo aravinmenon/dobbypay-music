@@ -6,6 +6,7 @@ import {
   Library,
   Disc3,
   Clapperboard,
+  Tv,
   Globe2,
   History,
   Settings,
@@ -41,6 +42,7 @@ export default function WebSidebar() {
     { id: 'indian', label: 'Indian Hub', icon: Globe2 },
     { id: 'directors', label: 'Directors', icon: Disc3 },
     { id: 'actors', label: 'Actors', icon: Clapperboard },
+    { id: 'videos', label: 'Videos', icon: Tv },
     { id: 'history', label: 'Recents', icon: History },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
@@ -67,10 +69,13 @@ export default function WebSidebar() {
       </nav>
 
       <div className="web-sidebar-footer">
-        <button type="button" className="web-wallet-chip" onClick={() => setShowWalletModal(true)}>
-          <Wallet size={16} />
-          <span>₹{Number(dobbyWallet?.balance || 0).toFixed(0)}</span>
-        </button>
+        {/* Wallet chip hidden — set to true to re-enable in future */}
+        {false && (
+          <button type="button" className="web-wallet-chip" onClick={() => setShowWalletModal(true)}>
+            <Wallet size={16} />
+            <span>₹{Number(dobbyWallet?.balance || 0).toFixed(0)}</span>
+          </button>
+        )}
 
         {isAdminRole && (
           <button type="button" className="web-nav-item" onClick={() => setShowAdminPanel(true)}>

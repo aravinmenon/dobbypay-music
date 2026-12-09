@@ -351,6 +351,29 @@ app.get('/api/admin/apk/build-status', requireStaff, (_req, res) => {
 });
 
 // ─── Global Design Template + User Request / Admin Approval ───
+app.get('/api/video/search', async (req, res) => {
+  const q = String(req.query.q || '').trim();
+  if (!q) return res.status(400).json({ success: false, error: 'Missing query q' });
+  try {
+    const ytUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${q} official video song`)}`;
+    const html = await fetch(ytUrl, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+    }).then((r) => r.text());
+    const match = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
+    if (!match) return res.json({ success: false, error: 'No video found' });
+    const videoId = match[1];
+    return res.json({
+      success: true,
+      videoId,
+      embedUrl: `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`,
+      watchUrl: `https://www.youtube.com/watch?v=${videoId}`,
+      thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+    });
+  } catch (err) {
+    return res.status(502).json({ success: false, error: err.message });
+  }
+});
+
 app.get('/api/design/active', (_req, res) => {
   return res.json({ success: true, active: getActiveDesign() });
 });

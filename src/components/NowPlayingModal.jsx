@@ -7,8 +7,6 @@ import {
   Shuffle, Repeat, Headphones, Share2, ListMusic,
   RotateCcw, RotateCw, Heart, Plus, Check, Layers, Film
 } from 'lucide-react';
-import LanguageSwitchBar from './LanguageSwitchBar';
-
 function formatTime(secs) {
   if (isNaN(secs) || secs === null) return "0:00";
   const m = Math.floor(secs / 60);
@@ -319,7 +317,7 @@ export default function NowPlayingModal() {
         </div>
       </div>
 
-      <LanguageSwitchBar />
+      {/* Language switch bar removed */}
 
       {/* ─── Scrubber & Timestamps (Negative Remaining Time Match) ─── */}
       <div className="spotify-np-scrubber-container">

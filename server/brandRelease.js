@@ -191,6 +191,18 @@ export function publishApkBuffer({ buffer, version, notes = '', channel = 'debug
   }
 
   const fileName = `dobby-music-${ver}.apk`;
+  const latestName = 'dobby-music-latest.apk';
+
+  // Delete all previous APK files in every downloads directory — keep only current
+  for (const dir of [DOWNLOADS_DIR, PUBLIC_DOWNLOADS, DIST_DOWNLOADS]) {
+    if (!fs.existsSync(dir)) continue;
+    for (const existing of fs.readdirSync(dir)) {
+      if (/^dobby-music-.*\.apk$/i.test(existing) && existing !== fileName && existing !== latestName) {
+        try { fs.unlinkSync(path.join(dir, existing)); } catch { /* ignore */ }
+      }
+    }
+  }
+
   const destPaths = [
     path.join(DOWNLOADS_DIR, fileName),
     path.join(PUBLIC_DOWNLOADS, fileName),
@@ -204,7 +216,6 @@ export function publishApkBuffer({ buffer, version, notes = '', channel = 'debug
     fs.writeFileSync(dest, buffer);
   }
 
-  const latestName = 'dobby-music-latest.apk';
   for (const dir of [DOWNLOADS_DIR, PUBLIC_DOWNLOADS, DIST_DOWNLOADS]) {
     if (!fs.existsSync(dir) && dir === DIST_DOWNLOADS) continue;
     fs.mkdirSync(dir, { recursive: true });
@@ -224,17 +235,17 @@ export function publishApkBuffer({ buffer, version, notes = '', channel = 'debug
     publishedBy,
   };
 
-  const manifest = readApkManifest();
-  if (!Array.isArray(manifest.releases)) manifest.releases = [];
-  manifest.app = 'Dobby Music';
-  manifest.packageId = 'com.dobbypay.music';
-  manifest.releases = [entry, ...manifest.releases.filter((r) => r.version !== ver)].slice(0, 8);
-  manifest.latest = entry;
-  manifest.previous = manifest.releases[1] || null;
-  manifest.updatedAt = new Date().toISOString();
+  const manifest = {
+    app: 'Dobby Music',
+    packageId: 'com.dobbypay.music',
+    releases: [entry],
+    latest: entry,
+    previous: null,
+    updatedAt: new Date().toISOString(),
+  };
 
   writeApkManifest(manifest);
-  return { success: true, release: entry, latest: manifest.latest, previous: manifest.previous, releases: manifest.releases };
+  return { success: true, release: entry, latest: manifest.latest, previous: null, releases: manifest.releases };
 }
 
 export function canBuildApkLocally() {

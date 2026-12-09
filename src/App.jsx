@@ -12,6 +12,7 @@ import IndianMusicHub from './components/IndianMusicHub';
 import LanguagesView from './components/LanguagesView';
 import MusicDirectorsView from './components/MusicDirectorsView';
 import ActorsView from './components/ActorsView';
+import VideosView from './components/VideosView';
 import FreeToUseHub from './components/FreeToUseHub';
 import AudioVisualizer from './components/AudioVisualizer';
 import LyricsModal from './components/LyricsModal';
@@ -64,6 +65,7 @@ function MainLayout() {
           {activeView === 'languages' && <LanguagesView />}
           {activeView === 'directors' && <MusicDirectorsView />}
           {activeView === 'actors' && <ActorsView />}
+          {activeView === 'videos' && <VideosView />}
           {activeView === 'indian' && <IndianMusicHub />}
           {activeView === 'freetouse' && <FreeToUseHub />}
           {activeView === 'search' && <SearchView />}

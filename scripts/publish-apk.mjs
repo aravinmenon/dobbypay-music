@@ -23,22 +23,21 @@ if (!fs.existsSync(srcApk)) {
 }
 
 fs.mkdirSync(outDir, { recursive: true });
+
+// Delete all previous APK files — keep only the current build
+for (const existing of fs.readdirSync(outDir)) {
+  if (/^dobby-music-.*\.apk$/i.test(existing) && existing !== fileName && existing !== 'dobby-music-latest.apk') {
+    fs.unlinkSync(path.join(outDir, existing));
+    console.log(`Deleted previous APK: ${existing}`);
+  }
+}
+
 fs.copyFileSync(srcApk, destApk);
 
 const latestLink = path.join(outDir, 'dobby-music-latest.apk');
 fs.copyFileSync(srcApk, latestLink);
 
 const sizeBytes = fs.statSync(destApk).size;
-let manifest = { app: 'Dobby Music', packageId: 'com.dobbypay.music', releases: [] };
-if (fs.existsSync(manifestPath)) {
-  try {
-    manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  } catch {
-    /* keep default */
-  }
-}
-if (!Array.isArray(manifest.releases)) manifest.releases = [];
-
 const entry = {
   version,
   label: `v${version}`,
@@ -51,18 +50,15 @@ const entry = {
   notes: 'Android debug APK for sideload install',
 };
 
-manifest.releases = [
-  entry,
-  ...manifest.releases.filter((r) => r.version !== version),
-].slice(0, 8);
-
-manifest.latest = entry;
-manifest.previous = manifest.releases[1] || null;
-manifest.updatedAt = new Date().toISOString();
+const manifest = {
+  app: 'Dobby Music',
+  packageId: 'com.dobbypay.music',
+  releases: [entry],
+  latest: entry,
+  previous: null,
+  updatedAt: new Date().toISOString(),
+};
 
 fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 console.log(`Published ${fileName} (${(sizeBytes / 1024 / 1024).toFixed(2)} MB)`);
-console.log(`Latest → /downloads/dobby-music-latest.apk`);
-if (manifest.previous) {
-  console.log(`Previous → ${manifest.previous.url} (${manifest.previous.label})`);
-}
+console.log(`Latest → /downloads/dobby-music-latest.apk (current only; previous deleted)`);
