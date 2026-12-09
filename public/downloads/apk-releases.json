@@ -3,6 +3,17 @@
   "packageId": "com.dobbypay.music",
   "releases": [
     {
+      "version": "1.2.1",
+      "label": "v1.2.1",
+      "file": "dobby-music-1.2.1.apk",
+      "url": "/downloads/dobby-music-1.2.1.apk",
+      "latestUrl": "/downloads/dobby-music-latest.apk",
+      "sizeBytes": 16682144,
+      "builtAt": "2026-12-09T09:36:48.262Z",
+      "channel": "debug",
+      "notes": "Android debug APK for sideload install"
+    },
+    {
       "version": "1.2.0",
       "label": "v1.2.0",
       "file": "dobby-music-1.2.0.apk",
@@ -26,6 +37,17 @@
     }
   ],
   "latest": {
+    "version": "1.2.1",
+    "label": "v1.2.1",
+    "file": "dobby-music-1.2.1.apk",
+    "url": "/downloads/dobby-music-1.2.1.apk",
+    "latestUrl": "/downloads/dobby-music-latest.apk",
+    "sizeBytes": 16682144,
+    "builtAt": "2026-12-09T09:36:48.262Z",
+    "channel": "debug",
+    "notes": "Android debug APK for sideload install"
+  },
+  "previous": {
     "version": "1.2.0",
     "label": "v1.2.0",
     "file": "dobby-music-1.2.0.apk",
@@ -36,16 +58,5 @@
     "channel": "debug",
     "notes": "Latest — Dobby Music branding, login APK downloads"
   },
-  "previous": {
-    "version": "1.1.0",
-    "label": "v1.1.0",
-    "file": "dobby-music-1.1.0.apk",
-    "url": "/downloads/dobby-music-1.1.0.apk",
-    "latestUrl": "/downloads/dobby-music-latest.apk",
-    "sizeBytes": 4871662,
-    "builtAt": "2026-12-04T08:44:32.069Z",
-    "channel": "debug",
-    "notes": "Previous stable sideload build"
-  },
-  "updatedAt": "2026-12-04T08:44:32.528Z"
+  "updatedAt": "2026-12-09T09:36:48.271Z"
 }
