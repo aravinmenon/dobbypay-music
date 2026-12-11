@@ -297,26 +297,25 @@ export default function SupportChatWidget() {
         aria-label="Open support chat"
       >
         {open ? (
-          <X size={24} color="#ff7a18" />
+          <X size={26} color="#ff6b00" />
         ) : (
           <svg
-            width="28"
-            height="28"
+            width="40"
+            height="40"
             viewBox="0 0 24 24"
-            fill="none"
             aria-hidden="true"
-            className="dobby-chat-icon-glow"
+            className="dobby-chat-bolt"
           >
             <defs>
-              <linearGradient id="dobbyMsgGrad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#FFB347" />
+              <linearGradient id="chatBoltGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#FFA94D" />
                 <stop offset="55%" stopColor="#FF6B00" />
                 <stop offset="100%" stopColor="#E64500" />
               </linearGradient>
             </defs>
             <path
-              d="M12 3C6.9 3 2.8 6.7 2.8 11.3c0 1.9.7 3.7 1.9 5.1L3.4 20.8l4.7-1.3c1.2.4 2.5.7 3.9.7 5.1 0 9.2-3.7 9.2-8.3S17.1 3 12 3z"
-              fill="url(#dobbyMsgGrad)"
+              d="M13 2L4.5 13.5H11L9.8 22L19.5 10.5H13L13 2Z"
+              fill="url(#chatBoltGrad)"
             />
           </svg>
         )}
