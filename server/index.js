@@ -47,7 +47,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const distPath = path.join(__dirname, '..', 'dist');
 const APP_STARTED_AT = Date.now();
-const APP_VERSION = process.env.APP_VERSION || '1.2.0';
+let PKG_VERSION = '1.2.2';
+try {
+  PKG_VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version || PKG_VERSION;
+} catch { /* fallback */ }
+const APP_VERSION = process.env.APP_VERSION || PKG_VERSION;
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -170,7 +174,6 @@ app.get('/api/health', (_req, res) => {
     uptimeSec: Math.floor((Date.now() - APP_STARTED_AT) / 1000),
     mysql: isDatabaseOnline(),
     mode: isDatabaseOnline() ? 'clever-cloud-mysql' : 'offline-staff-fallback',
-    staffLogins: isDatabaseOnline() ? undefined : getStaffLoginHints(),
     whatsappAutoConfigured: isAutoWhatsAppConfigured(),
   });
 });

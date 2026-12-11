@@ -1,6 +1,6 @@
 import React from 'react';
 import { usePlayer } from '../context/PlayerContext';
-import { Home, Search } from 'lucide-react';
+import { Home, Search, Tv } from 'lucide-react';
 
 function LibraryIcon({ active }) {
   return (
@@ -28,6 +28,7 @@ export default function BottomNav() {
 
   const isHome = activeView === 'home';
   const isSearch = activeView === 'search';
+  const isVideos = activeView === 'videos';
   const isLibrary = activeView === 'library' || activeView === 'liked' || activeView === 'playlist';
   // settings / other screens: no main tab looks selected
 
@@ -47,6 +48,14 @@ export default function BottomNav() {
       >
         <Search size={24} strokeWidth={isSearch ? 2.5 : 2} />
         <span>Search</span>
+      </button>
+
+      <button
+        className={`spotify-nav-tab ${isVideos ? 'active' : ''}`}
+        onClick={() => setActiveView('videos')}
+      >
+        <Tv size={24} strokeWidth={isVideos ? 2.5 : 2} />
+        <span>Videos</span>
       </button>
 
       <button

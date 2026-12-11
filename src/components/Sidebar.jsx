@@ -1,7 +1,7 @@
 import React from 'react';
 import { usePlayer } from '../context/PlayerContext';
 import {
-  History, Megaphone, Settings, UserPlus, X, LogOut, ShieldCheck, Shield, Disc3, Clapperboard
+  History, Megaphone, Settings, UserPlus, X, LogOut, ShieldCheck, Shield, Disc3, Clapperboard, Tv
 } from 'lucide-react';
 
 export default function Sidebar() {
@@ -114,6 +114,10 @@ export default function Sidebar() {
         <button type="button" className="sp-drawer-item" onClick={() => go('actors')}>
           <Clapperboard size={24} strokeWidth={1.75} />
           <span>Actors</span>
+        </button>
+        <button type="button" className="sp-drawer-item" onClick={() => go('videos')}>
+          <Tv size={24} strokeWidth={1.75} />
+          <span>Videos</span>
         </button>
         <button type="button" className="sp-drawer-item" onClick={() => go('home')}>
           <Megaphone size={24} strokeWidth={1.75} />
