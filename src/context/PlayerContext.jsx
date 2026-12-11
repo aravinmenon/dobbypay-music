@@ -48,12 +48,15 @@ function createPlayerAudio() {
   return audio;
 }
 
-function notifyAndroidPlayback(title, artist, playing = true) {
+function notifyAndroidPlayback(title, artist, playing = true, artworkUrl = '') {
   try {
     if (typeof window === 'undefined' || !window.AndroidPlayback) return;
     const safeTitle = String(title || 'Playing');
     const safeArtist = String(artist || '');
-    if (typeof window.AndroidPlayback.updatePlayback === 'function') {
+    const safeArt = String(artworkUrl || '').trim();
+    if (typeof window.AndroidPlayback.updatePlaybackWithArt === 'function') {
+      window.AndroidPlayback.updatePlaybackWithArt(safeTitle, safeArtist, !!playing, safeArt);
+    } else if (typeof window.AndroidPlayback.updatePlayback === 'function') {
       window.AndroidPlayback.updatePlayback(safeTitle, safeArtist, !!playing);
       return;
     }
@@ -456,8 +459,15 @@ export function PlayerProvider({ children }) {
       const artist = track.artist || track.director || 'Spotify';
       const album = track.album || track.film || 'Spotify';
       const coverSrc = getSongCoverUrl(track, '');
-      const artwork = coverSrc
-        ? [{ src: coverSrc, sizes: '512x512', type: 'image/jpeg' }]
+      const absCover = coverSrc && coverSrc.startsWith('/') && typeof window !== 'undefined'
+        ? `${window.location.origin}${coverSrc}`
+        : coverSrc;
+      const artwork = absCover
+        ? [
+            { src: absCover, sizes: '96x96' },
+            { src: absCover, sizes: '256x256' },
+            { src: absCover, sizes: '512x512' },
+          ]
         : [];
 
       navigator.mediaSession.metadata = new MediaMetadata({
@@ -497,7 +507,7 @@ export function PlayerProvider({ children }) {
         }
       });
 
-      notifyAndroidPlayback(title, artist, playing);
+      notifyAndroidPlayback(title, artist, playing, absCover);
       if (playing) requestWakeLock();
       else releaseWakeLock();
     } catch (e) {

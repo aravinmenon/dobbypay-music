@@ -198,6 +198,11 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void updatePlayback(String title, String artist, boolean playing) {
+            updatePlaybackWithArt(title, artist, playing, "");
+        }
+
+        @JavascriptInterface
+        public void updatePlaybackWithArt(String title, String artist, boolean playing, String artworkUrl) {
             runOnUiThread(() -> {
                 try {
                     Intent intent = new Intent(MainActivity.this, MediaPlaybackService.class);
@@ -205,6 +210,9 @@ public class MainActivity extends BridgeActivity {
                     intent.putExtra(MediaPlaybackService.EXTRA_TITLE, title != null ? title : "Playing");
                     intent.putExtra(MediaPlaybackService.EXTRA_ARTIST, artist != null ? artist : "");
                     intent.putExtra(MediaPlaybackService.EXTRA_PLAYING, playing);
+                    if (artworkUrl != null && !artworkUrl.trim().isEmpty()) {
+                        intent.putExtra(MediaPlaybackService.EXTRA_ARTWORK, artworkUrl.trim());
+                    }
                     ContextCompat.startForegroundService(MainActivity.this, intent);
                 } catch (Exception ignored) {}
             });

@@ -7,13 +7,20 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.media.AudioAttributes;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.PowerManager;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 /**
  * Foreground media notification and MediaSession.
@@ -33,6 +40,7 @@ public class MediaPlaybackService extends Service {
     public static final String EXTRA_TITLE = "title";
     public static final String EXTRA_ARTIST = "artist";
     public static final String EXTRA_PLAYING = "playing";
+    public static final String EXTRA_ARTWORK = "artwork";
 
     public interface CommandListener {
         void onMediaCommand(String command);
@@ -46,8 +54,11 @@ public class MediaPlaybackService extends Service {
 
     private PowerManager.WakeLock wakeLock;
     private MediaSession mediaSession;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private String title = "Playing music";
-    private String artist = "Spotify";
+    private String artist = "Dobby Music";
+    private String artworkUrl = "";
+    private Bitmap artworkBitmap = null;
     private boolean isPlaying = true;
 
     @Override
@@ -103,8 +114,13 @@ public class MediaPlaybackService extends Service {
         if (intent != null) {
             String nextTitle = intent.getStringExtra(EXTRA_TITLE);
             String nextArtist = intent.getStringExtra(EXTRA_ARTIST);
+            String nextArt = intent.getStringExtra(EXTRA_ARTWORK);
             if (nextTitle != null && !nextTitle.trim().isEmpty()) title = nextTitle;
             if (nextArtist != null) artist = nextArtist;
+            if (nextArt != null && !nextArt.trim().isEmpty() && !nextArt.equals(artworkUrl)) {
+                artworkUrl = nextArt.trim();
+                loadArtworkAsync(artworkUrl);
+            }
         }
 
         if (ACTION_PLAY.equals(action) || ACTION_PAUSE.equals(action)
@@ -165,11 +181,15 @@ public class MediaPlaybackService extends Service {
             )
             .build();
         mediaSession.setPlaybackState(state);
-        mediaSession.setMetadata(new MediaMetadata.Builder()
+        MediaMetadata.Builder meta = new MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, title)
             .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
-            .putString(MediaMetadata.METADATA_KEY_ALBUM, "DobbyPay Music")
-            .build());
+            .putString(MediaMetadata.METADATA_KEY_ALBUM, "Dobby Music");
+        if (artworkBitmap != null) {
+            meta.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, artworkBitmap);
+            meta.putBitmap(MediaMetadata.METADATA_KEY_ART, artworkBitmap);
+        }
+        mediaSession.setMetadata(meta.build());
         mediaSession.setPlaybackToLocal(new AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
@@ -233,11 +253,48 @@ public class MediaPlaybackService extends Service {
             .addAction(playIcon, playLabel, commandIntent(playAction, 12))
             .addAction(android.R.drawable.ic_media_next, "Next", commandIntent(ACTION_NEXT, 13));
 
+        if (artworkBitmap != null) {
+            builder.setLargeIcon(artworkBitmap);
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             builder.setChannelId(CHANNEL_ID);
         }
 
         return builder.build();
+    }
+
+    private void loadArtworkAsync(final String urlStr) {
+        if (urlStr == null || (!urlStr.startsWith("http://") && !urlStr.startsWith("https://"))) {
+            return;
+        }
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL(urlStr);
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setConnectTimeout(5000);
+                conn.setReadTimeout(6000);
+                conn.setInstanceFollowRedirects(true);
+                conn.setRequestProperty("User-Agent", "DobbyMusic/1.2");
+                if (conn.getResponseCode() == HttpURLConnection.HTTP_OK) {
+                    try (InputStream is = conn.getInputStream()) {
+                        Bitmap bmp = BitmapFactory.decodeStream(is);
+                        if (bmp != null) {
+                            mainHandler.post(() -> {
+                                if (urlStr.equals(artworkUrl)) {
+                                    artworkBitmap = bmp;
+                                    publish();
+                                }
+                            });
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }).start();
     }
 
     private void acquireWakeLock() {
