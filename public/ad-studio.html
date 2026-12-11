@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dobby Music — Instagram & Facebook Ad Video Studio</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    body {
+      background: #0b0d12;
+      color: #f4f6f8;
+      min-height: 100vh;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 28px;
+      padding: 28px 18px 60px;
+    }
+    .preview-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    canvas {
+      width: 315px;
+      height: 560px;
+      border-radius: 22px;
+      border: 2px solid rgba(255, 107, 0, 0.45);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+      background: #000;
+    }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 12px 22px;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+      transition: transform .15s ease, opacity .15s ease;
+    }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: linear-gradient(135deg, #FF8533, #FF6B00); color: #000; }
+    .btn-secondary { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.16); }
+    .panel {
+      width: min(460px, 100%);
+      background: #141821;
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 18px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    h1 { font-size: 20px; color: #FF8533; }
+    h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: #9aa3af; margin-bottom: 6px; }
+    .copy-box {
+      background: #0c0e14;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: #e5e7eb;
+      white-space: pre-wrap;
+    }
+    .status { font-size: 13px; color: #4ade80; min-height: 20px; text-align: center; }
+    ol { padding-left: 18px; font-size: 13px; line-height: 1.7; color: #cbd5e1; }
+    strong { color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="preview-col">
+    <canvas id="adCanvas" width="1080" height="1920"></canvas>
+    <div class="btn-row">
+      <button id="playBtn" class="btn-secondary">▶ Preview Ad</button>
+      <button id="recordBtn" class="btn-primary">⬇ Record &amp; Download 12s Video</button>
+    </div>
+    <div id="status" class="status">Ready — 1080×1920 vertical Reels / Stories ad with copyright-free beat</div>
+  </div>
+
+  <div class="panel">
+    <h1>Dobby Music — Meta Ad Kit</h1>
+
+    <div>
+      <h2>1. Ad Headline (Copy &amp; Paste)</h2>
+      <div class="copy-box" id="headline">Dobby Music — Tamil, Telugu &amp; Hindi Hits Free</div>
+      <button class="btn-secondary" style="margin-top:8px;padding:7px 14px;font-size:12px;" onclick="copyText('headline')">Copy Headline</button>
+    </div>
+
+    <div>
+      <h2>2. Primary Text / Instagram Caption</h2>
+      <div class="copy-box" id="caption">Stream Tamil, Telugu, Malayalam, Kannada &amp; Hindi hits by your favorite Actors and Music Directors. Switch between 14 modern UI themes on Web &amp; Android!
+
+🎧 Try free now: https://dobbypay-music.onrender.com
+
+#DobbyMusic #TamilSongs #IndianMusic #MusicApp #Anirudh #ARRahman</div>
+      <button class="btn-secondary" style="margin-top:8px;padding:7px 14px;font-size:12px;" onclick="copyText('caption')">Copy Caption</button>
+    </div>
+
+    <div>
+      <h2>3. How to Launch on Instagram &amp; Facebook Ads</h2>
+      <ol>
+        <li>Click <strong>Record &amp; Download 12s Video</strong> on the left to save <code>dobby-music-ad-reel.webm</code> (works directly in Meta Ads Manager, or convert to MP4 via CloudConvert if needed).</li>
+        <li>Open <strong>adsmanager.facebook.com</strong> → Click <strong>+ Create</strong> → Choose <strong>Traffic</strong>.</li>
+        <li>Audience: <strong>India</strong> (Tamil Nadu, Kerala, AP, Telangana, Karnataka), Age <strong>16–35</strong>, Interests: <em>Tamil cinema, Bollywood music, Spotify, JioSaavn, Anirudh</em>.</li>
+        <li>Budget: <strong>₹200–₹500/day</strong>. Placements: <strong>Instagram Reels, Instagram Stories, Facebook Reels</strong>.</li>
+        <li>Upload the downloaded video, paste the <strong>Headline</strong> &amp; <strong>Caption</strong>, set Website URL to <strong>https://dobbypay-music.onrender.com</strong>, CTA = <strong>Download</strong> → click <strong>Publish</strong>.</li>
+      </ol>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('adCanvas');
+    const ctx = canvas.getContext('2d');
+    const statusEl = document.getElementById('status');
+    const playBtn = document.getElementById('playBtn');
+    const recordBtn = document.getElementById('recordBtn');
+
+    const DURATION_MS = 12000;
+    const THEMES = [
+      ['#FF6B00', '#1a0b02', 'DobbyPay Orange'],
+      ['#6C5CE7', '#0e081c', 'Sona Violet'],
+      ['#1DB954', '#071a0e', 'Discover Dark'],
+      ['#EC4899', '#1f081b', 'Cyberpunk Neon'],
+      ['#38BDF8', '#091b2e', 'Sky Glass'],
+    ];
+
+    function drawRoundedRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawFrame(elapsedMs) {
+      const t = Math.min(elapsedMs, DURATION_MS) / 1000;
+      const W = canvas.width, H = canvas.height;
+
+      // Dynamic background gradient
+      const themeIdx = Math.floor(t / 2.4) % THEMES.length;
+      const [accent, darkBg] = THEMES[themeIdx];
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, darkBg);
+      bg.addColorStop(0.55, '#0b0d12');
+      bg.addColorStop(1, '#140c1f');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Ambient glow orb
+      const orb = ctx.createRadialGradient(W * 0.5, H * 0.36, 40, W * 0.5, H * 0.36, 520);
+      orb.addColorStop(0, accent + '55');
+      orb.addColorStop(1, 'transparent');
+      ctx.fillStyle = orb;
+      ctx.fillRect(0, 0, W, H);
+
+      // Top brand pill
+      drawRoundedRect(W / 2 - 210, 120, 420, 76, 38);
+      ctx.fillStyle = 'rgba(255,255,255,0.09)';
+      ctx.fill();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.font = '800 34px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('⚡ DOBBY MUSIC', W / 2, 170);
+
+      // Animated audio equalizer bars
+      const bars = 26;
+      const barW = 22, gap = 14;
+      const totalW = bars * (barW + gap) - gap;
+      const startX = (W - totalW) / 2;
+      for (let i = 0; i < bars; i++) {
+        const wave = Math.abs(Math.sin(t * 5.2 + i * 0.45)) * 180 + 36;
+        const x = startX + i * (barW + gap);
+        const y = 760 - wave / 2;
+        drawRoundedRect(x, y, barW, wave, 11);
+        ctx.fillStyle = i % 2 === 0 ? accent : '#ffffffcc';
+        ctx.fill();
+      }
+
+      // Slide text by timestamp
+      ctx.textAlign = 'center';
+      if (t < 3) {
+        ctx.fillStyle = '#fff';
+        ctx.font = '900 84px Inter, system-ui, sans-serif';
+        ctx.fillText('NON-STOP', W / 2, 1080);
+        ctx.fillStyle = accent;
+        ctx.fillText('INDIAN HITS', W / 2, 1185);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '600 40px Inter, system-ui, sans-serif';
+        ctx.fillText('Web App + Android APK • Free', W / 2, 1280);
+      } else if (t < 6) {
+        ctx.fillStyle = '#fff';
+        ctx.font = '900 76px Inter, system-ui, sans-serif';
+        ctx.fillText('ALL LANGUAGES', W / 2, 1060);
+        ctx.fillStyle = accent;
+        ctx.font = '800 46px Inter, system-ui, sans-serif';
+        ctx.fillText('Tamil • Telugu • Hindi', W / 2, 1160);
+        ctx.fillText('Malayalam • Kannada', W / 2, 1230);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '600 38px Inter, system-ui, sans-serif';
+        ctx.fillText('Browse by Actors & Music Directors', W / 2, 1330);
+      } else if (t < 9) {
+        ctx.fillStyle = '#fff';
+        ctx.font = '900 80px Inter, system-ui, sans-serif';
+        ctx.fillText('14 MODERN', W / 2, 1070);
+        ctx.fillStyle = accent;
+        ctx.fillText('UI THEMES', W / 2, 1175);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '600 40px Inter, system-ui, sans-serif';
+        ctx.fillText(`Now showing: ${THEMES[themeIdx][2]}`, W / 2, 1280);
+      } else {
+        ctx.fillStyle = '#fff';
+        ctx.font = '900 86px Inter, system-ui, sans-serif';
+        ctx.fillText('STREAM FREE', W / 2, 1060);
+        ctx.fillStyle = accent;
+        ctx.fillText('TODAY!', W / 2, 1165);
+
+        // CTA button
+        const pulse = 1 + Math.sin(t * 10) * 0.03;
+        ctx.save();
+        ctx.translate(W / 2, 1340);
+        ctx.scale(pulse, pulse);
+        drawRoundedRect(-310, -58, 620, 116, 58);
+        ctx.fillStyle = accent;
+        ctx.fill();
+        ctx.fillStyle = '#000';
+        ctx.font = '900 44px Inter, system-ui, sans-serif';
+        ctx.fillText('TAP DOWNLOAD NOW →', 0, 16);
+        ctx.restore();
+      }
+
+      // Bottom URL footer
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.font = '700 34px Inter, system-ui, sans-serif';
+      ctx.fillText('dobbypay-music.onrender.com', W / 2, 1740);
+
+      // Progress bar
+      ctx.fillStyle = 'rgba(255,255,255,0.15)';
+      ctx.fillRect(100, 1820, W - 200, 10);
+      ctx.fillStyle = accent;
+      ctx.fillRect(100, 1820, (W - 200) * (elapsedMs / DURATION_MS), 10);
+    }
+
+    function createCopyrightFreeBeat(audioCtx, dest) {
+      const notes = [261.63, 329.63, 392.0, 493.88, 392.0, 329.63];
+      const now = audioCtx.currentTime;
+      for (let i = 0; i < 24; i++) {
+        const start = now + i * 0.5;
+        // Soft synth chord pulse
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(notes[i % notes.length], start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.exponentialRampToValueAtTime(0.14, start + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+        osc.connect(gain);
+        gain.connect(dest);
+        gain.connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + 0.48);
+
+        // Kick drum on every beat
+        const kick = audioCtx.createOscillator();
+        const kGain = audioCtx.createGain();
+        kick.frequency.setValueAtTime(130, start);
+        kick.frequency.exponentialRampToValueAtTime(40, start + 0.12);
+        kGain.gain.setValueAtTime(0.32, start);
+        kGain.gain.exponentialRampToValueAtTime(0.001, start + 0.14);
+        kick.connect(kGain);
+        kGain.connect(dest);
+        kGain.connect(audioCtx.destination);
+        kick.start(start);
+        kick.stop(start + 0.15);
+      }
+    }
+
+    let animId = null;
+    function runPreview(record = false) {
+      if (animId) cancelAnimationFrame(animId);
+      playBtn.disabled = true;
+      recordBtn.disabled = true;
+
+      let recorder = null;
+      const chunks = [];
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const audioDest = audioCtx.createMediaStreamDestination();
+      createCopyrightFreeBeat(audioCtx, audioDest);
+
+      if (record) {
+        statusEl.textContent = 'Recording 12-second HD Reels Ad… please wait';
+        const videoStream = canvas.captureStream(30);
+        const combined = new MediaStream([
+          ...videoStream.getVideoTracks(),
+          ...audioDest.stream.getAudioTracks(),
+        ]);
+        const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+          ? 'video/webm;codecs=vp9,opus'
+          : 'video/webm';
+        recorder = new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: 4500000 });
+        recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+        recorder.onstop = () => {
+          const blob = new Blob(chunks, { type: 'video/webm' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'dobby-music-ad-reel.webm';
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          statusEl.textContent = '✅ Downloaded dobby-music-ad-reel.webm — upload to Meta Ads Manager!';
+          playBtn.disabled = false;
+          recordBtn.disabled = false;
+        };
+        recorder.start();
+      } else {
+        statusEl.textContent = 'Playing 12-second ad preview…';
+      }
+
+      const startTime = performance.now();
+      function loop(now) {
+        const elapsed = now - startTime;
+        drawFrame(elapsed);
+        if (elapsed < DURATION_MS) {
+          animId = requestAnimationFrame(loop);
+        } else {
+          audioCtx.close().catch(() => {});
+          if (recorder && recorder.state !== 'inactive') {
+            recorder.stop();
+          } else {
+            statusEl.textContent = 'Preview finished — click Record & Download to save the video!';
+            playBtn.disabled = false;
+            recordBtn.disabled = false;
+          }
+        }
+      }
+      animId = requestAnimationFrame(loop);
+    }
+
+    playBtn.addEventListener('click', () => runPreview(false));
+    recordBtn.addEventListener('click', () => runPreview(true));
+    window.copyText = (id) => {
+      navigator.clipboard.writeText(document.getElementById(id).textContent);
+      statusEl.textContent = `✅ Copied ${id} to clipboard!`;
+    };
+
+    // Initial static frame
+    drawFrame(500);
+  </script>
+</body>
+</html>
