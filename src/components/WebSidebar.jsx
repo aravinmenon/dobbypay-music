@@ -29,6 +29,7 @@ export default function WebSidebar() {
     setShowSuperAdminModal,
     setShowWalletModal,
     dobbyWallet,
+    featureFlags,
   } = usePlayer();
 
   const go = (view) => setActiveView(view);
@@ -69,8 +70,8 @@ export default function WebSidebar() {
       </nav>
 
       <div className="web-sidebar-footer">
-        {/* Wallet chip hidden — set to true to re-enable in future */}
-        {false && (
+        {/* Controlled live by Super Admin Feature Switch: walletVip */}
+        {featureFlags?.walletVip && (
           <button type="button" className="web-wallet-chip" onClick={() => setShowWalletModal(true)}>
             <Wallet size={16} />
             <span>₹{Number(dobbyWallet?.balance || 0).toFixed(0)}</span>

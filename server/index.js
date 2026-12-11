@@ -29,6 +29,12 @@ import {
   createDesignRequest,
   reviewDesignRequest,
 } from './designService.js';
+import {
+  getFeatureFlags,
+  getPlatformControlState,
+  updateFeatureFlags,
+  appendAuditLog,
+} from './platformControl.js';
 import multer from 'multer';
 import {
   getBranding,
@@ -400,6 +406,25 @@ app.post('/api/design/request', requireAuth, (req, res) => {
   }
 });
 
+app.get('/api/features', (_req, res) => {
+  return res.json({ success: true, flags: getFeatureFlags() });
+});
+
+app.get('/api/superadmin/control', requireStaff, (_req, res) => {
+  return res.json({ success: true, ...getPlatformControlState() });
+});
+
+app.post('/api/superadmin/features', requireStaff, (req, res) => {
+  try {
+    const actor = req.auth?.name || req.auth?.email || 'Super Admin';
+    const role = req.auth?.role || 'super_admin';
+    const state = updateFeatureFlags(req.body || {}, { actor, role });
+    return res.json({ success: true, ...state });
+  } catch (err) {
+    return res.status(err.status || 500).json({ success: false, error: err.message });
+  }
+});
+
 app.get('/api/admin/design', requireStaff, (_req, res) => {
   const state = getAdminDesignState();
   return res.json({ success: true, ...state });
@@ -414,6 +439,13 @@ app.post('/api/admin/design/apply', requireStaff, (req, res) => {
       customColors: req.body?.customColors,
       actor,
     });
+    appendAuditLog({
+      actor,
+      role: req.auth?.role || 'admin',
+      action: 'design_apply',
+      target: active.templateId,
+      details: `Applied ${active.templateId} (${active.themeMode}) to all pages`,
+    });
     return res.json({ success: true, active, message: `Applied ${active.templateId} to all pages.` });
   } catch (err) {
     return res.status(err.status || 500).json({ success: false, error: err.message });
@@ -427,6 +459,13 @@ app.post('/api/admin/design/requests/:id/review', requireStaff, (req, res) => {
       requestId: req.params.id,
       action: req.body?.action,
       actor,
+    });
+    appendAuditLog({
+      actor,
+      role: req.auth?.role || 'admin',
+      action: `design_${String(req.body?.action || 'review')}`,
+      target: result.request?.templateId || req.params.id,
+      details: `User: ${result.request?.userName || 'unknown'}`,
     });
     return res.json({
       success: true,

@@ -10,6 +10,7 @@ export default function TopNav() {
     setSearchQuery,
     dobbyWallet,
     setShowWalletModal,
+    featureFlags,
     currentUser,
     isLoggedIn,
     setShowAuthModal,
@@ -92,8 +93,8 @@ export default function TopNav() {
       </div>
 
       <div className="topbar-right" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        {/* Wallet & VIP buttons hidden — set to true to re-enable in future */}
-        {false && (
+        {/* Controlled live by Super Admin Feature Switch: walletVip */}
+        {featureFlags?.walletVip && (
           <>
             {/* DobbyPay Wallet Balance Button */}
             <button

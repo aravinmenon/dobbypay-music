@@ -21,7 +21,7 @@ import {
   setSongCoverOverride,
 } from '../services/phoneStorage.js';
 import { CURATED_TRACKS } from '../data/indianMusicData';
-import { registerUser, loginUser, getCurrentUser, logoutUser, updateCurrentUserProfile, apiFetch, fetchActiveDesign } from '../services/authService';
+import { registerUser, loginUser, getCurrentUser, logoutUser, updateCurrentUserProfile, apiFetch, fetchActiveDesign, fetchPublicFeatures } from '../services/authService';
 import { recordSongPlay } from '../services/listeningAnalytics';
 import { searchSongsFromApi, fetchDirectorHitsFromApi } from '../services/musicApi';
 import { fetchAccountLibrary, saveAccountLibrary } from '../services/librarySync';
@@ -351,6 +351,30 @@ export function PlayerProvider({ children }) {
     return () => {
       cancelled = true;
       window.removeEventListener('dobby-design-updated', onUpdated);
+    };
+  }, []);
+
+  const [featureFlags, setFeatureFlags] = useState({
+    walletVip: false,
+    videosPage: true,
+    apkDownload: true,
+    designRequests: true,
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchPublicFeatures()
+      .then((flags) => {
+        if (!cancelled && flags) setFeatureFlags((prev) => ({ ...prev, ...flags }));
+      })
+      .catch(() => {});
+    const onFlags = (e) => {
+      if (e?.detail) setFeatureFlags((prev) => ({ ...prev, ...e.detail }));
+    };
+    window.addEventListener('dobby-features-updated', onFlags);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('dobby-features-updated', onFlags);
     };
   }, []);
 
@@ -2583,6 +2607,7 @@ const toggleLosslessMode = () => {
         playPrev,
         switchTrackLanguage,
         languageSwitchBusy,
+        featureFlags,
         seekTo,
         seekForward10,
         seekBackward10,

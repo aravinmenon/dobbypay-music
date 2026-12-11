@@ -889,3 +889,34 @@ export async function requestAccountReactivation(identifierOrUser) {
   }
   throw new Error('Could not send reactivation request');
 }
+
+export async function fetchPublicFeatures() {
+  try {
+    const res = await apiFetch('features');
+    const data = await res.json().catch(() => ({}));
+    return data.flags || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchPlatformControl() {
+  const res = await apiFetch('superadmin/control');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.success === false) {
+    throw new Error(data.error || `Failed to load platform control (${res.status})`);
+  }
+  return data;
+}
+
+export async function updateFeatureFlags(flags) {
+  const res = await apiFetch('superadmin/features', {
+    method: 'POST',
+    body: JSON.stringify(flags || {}),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.success === false) {
+    throw new Error(data.error || `Failed to update feature switches (${res.status})`);
+  }
+  return data;
+}

@@ -8,6 +8,7 @@ import { fetchAdminUsers, approveUserAndSendEmail } from '../services/authServic
 import ListeningDashboard from './ListeningDashboard';
 import BrandReleasePanel from './BrandReleasePanel';
 import DesignApprovalPanel from './DesignApprovalPanel';
+import PlatformControlPanel from './PlatformControlPanel';
 
 function isStaffRole(role) {
   const r = String(role || '').toLowerCase();
@@ -275,6 +276,14 @@ export default function SuperAdminStorageModal() {
           </button>
           <button
             type="button"
+            className={`superadmin-tab-btn ${mainTab === 'control' ? 'active' : ''}`}
+            onClick={() => setMainTab('control')}
+          >
+            <ShieldCheck size={16} />
+            <span>Switches &amp; Audit</span>
+          </button>
+          <button
+            type="button"
             className={`superadmin-tab-btn ${mainTab === 'approvals' ? 'active' : ''}`}
             onClick={() => setMainTab('approvals')}
           >
@@ -298,6 +307,10 @@ export default function SuperAdminStorageModal() {
           ) : mainTab === 'design' ? (
             <div className="sa-user-list" style={{ padding: '12px 20px 20px', overflow: 'auto' }}>
               <DesignApprovalPanel accent="#f59e0b" triggerToast={triggerToast} />
+            </div>
+          ) : mainTab === 'control' ? (
+            <div className="sa-user-list" style={{ padding: '12px 20px 20px', overflow: 'auto' }}>
+              <PlatformControlPanel accent="#f59e0b" triggerToast={triggerToast} />
             </div>
           ) : (
             <>
