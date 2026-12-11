@@ -296,7 +296,30 @@ export default function SupportChatWidget() {
         onClick={() => setOpen((v) => !v)}
         aria-label="Open support chat"
       >
-        {open ? <X size={26} /> : <MessageCircle size={26} />}
+        {open ? (
+          <X size={24} color="#ff7a18" />
+        ) : (
+          <svg
+            width="28"
+            height="28"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+            className="dobby-chat-icon-glow"
+          >
+            <defs>
+              <linearGradient id="dobbyMsgGrad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#FFB347" />
+                <stop offset="55%" stopColor="#FF6B00" />
+                <stop offset="100%" stopColor="#E64500" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M12 3C6.9 3 2.8 6.7 2.8 11.3c0 1.9.7 3.7 1.9 5.1L3.4 20.8l4.7-1.3c1.2.4 2.5.7 3.9.7 5.1 0 9.2-3.7 9.2-8.3S17.1 3 12 3z"
+              fill="url(#dobbyMsgGrad)"
+            />
+          </svg>
+        )}
       </button>
     </div>
   );
