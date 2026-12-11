@@ -43,7 +43,7 @@ export default function WebSidebar() {
     { id: 'indian', label: 'Indian Hub', icon: Globe2 },
     { id: 'directors', label: 'Directors', icon: Disc3 },
     { id: 'actors', label: 'Actors', icon: Clapperboard },
-    { id: 'videos', label: 'Videos', icon: Tv },
+    ...(featureFlags?.videosPage ? [{ id: 'videos', label: 'Videos', icon: Tv }] : []),
     { id: 'history', label: 'Recents', icon: History },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];

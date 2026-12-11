@@ -15,7 +15,7 @@ const STATE_PATH = path.join(ROOT, 'data', 'platform-control.json');
 
 export const DEFAULT_FEATURE_FLAGS = {
   walletVip: false,
-  videosPage: true,
+  videosPage: false,
   apkDownload: true,
   designRequests: true,
 };

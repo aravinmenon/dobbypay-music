@@ -356,7 +356,7 @@ export function PlayerProvider({ children }) {
 
   const [featureFlags, setFeatureFlags] = useState({
     walletVip: false,
-    videosPage: true,
+    videosPage: false,
     apkDownload: true,
     designRequests: true,
   });

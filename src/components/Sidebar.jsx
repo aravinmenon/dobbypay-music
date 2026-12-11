@@ -17,6 +17,7 @@ export default function Sidebar() {
     isSuperAdminRole,
     setShowSuperAdminModal,
     setShowAdminPanel,
+    featureFlags,
   } = usePlayer();
 
   const displayName = (
@@ -115,10 +116,12 @@ export default function Sidebar() {
           <Clapperboard size={24} strokeWidth={1.75} />
           <span>Actors</span>
         </button>
-        <button type="button" className="sp-drawer-item" onClick={() => go('videos')}>
-          <Tv size={24} strokeWidth={1.75} />
-          <span>Videos</span>
-        </button>
+        {featureFlags?.videosPage && (
+          <button type="button" className="sp-drawer-item" onClick={() => go('videos')}>
+            <Tv size={24} strokeWidth={1.75} />
+            <span>Videos</span>
+          </button>
+        )}
         <button type="button" className="sp-drawer-item" onClick={() => go('home')}>
           <Megaphone size={24} strokeWidth={1.75} />
           <span>Your Updates</span>

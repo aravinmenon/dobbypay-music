@@ -8,8 +8,8 @@
       "file": "dobby-music-1.2.3.apk",
       "url": "/downloads/dobby-music-1.2.3.apk",
       "latestUrl": "/downloads/dobby-music-latest.apk",
-      "sizeBytes": 4468843,
-      "builtAt": "2026-12-11T07:58:57.671Z",
+      "sizeBytes": 4706959,
+      "builtAt": "2026-12-11T11:16:33.958Z",
       "channel": "debug",
       "notes": "Android debug APK for sideload install"
     }
@@ -20,11 +20,11 @@
     "file": "dobby-music-1.2.3.apk",
     "url": "/downloads/dobby-music-1.2.3.apk",
     "latestUrl": "/downloads/dobby-music-latest.apk",
-    "sizeBytes": 4468843,
-    "builtAt": "2026-12-11T07:58:57.671Z",
+    "sizeBytes": 4706959,
+    "builtAt": "2026-12-11T11:16:33.958Z",
     "channel": "debug",
     "notes": "Android debug APK for sideload install"
   },
   "previous": null,
-  "updatedAt": "2026-12-11T07:58:57.686Z"
+  "updatedAt": "2026-12-11T11:16:33.964Z"
 }

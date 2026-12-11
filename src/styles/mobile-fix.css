@@ -53,9 +53,22 @@ body,
 
   .app-container {
     width: 100% !important;
-    height: 100dvh !important;
     height: 100vh;
+    height: 100dvh !important;
     overflow: hidden !important;
+  }
+
+  .auth-gate-page {
+    min-height: 100vh;
+    min-height: 100dvh !important;
+    overflow-y: auto !important;
+    padding: 16px 12px max(28px, env(safe-area-inset-bottom)) !important;
+  }
+
+  .auth-gate-card {
+    width: 100% !important;
+    max-width: 440px !important;
+    margin: 0 auto !important;
   }
 
   .main-viewport {

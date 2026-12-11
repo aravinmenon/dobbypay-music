@@ -24,7 +24,7 @@ function LibraryIcon({ active }) {
 }
 
 export default function BottomNav() {
-  const { activeView, setActiveView } = usePlayer();
+  const { activeView, setActiveView, featureFlags } = usePlayer();
 
   const isHome = activeView === 'home';
   const isSearch = activeView === 'search';
@@ -50,13 +50,15 @@ export default function BottomNav() {
         <span>Search</span>
       </button>
 
-      <button
-        className={`spotify-nav-tab ${isVideos ? 'active' : ''}`}
-        onClick={() => setActiveView('videos')}
-      >
-        <Tv size={24} strokeWidth={isVideos ? 2.5 : 2} />
-        <span>Videos</span>
-      </button>
+      {featureFlags?.videosPage && (
+        <button
+          className={`spotify-nav-tab ${isVideos ? 'active' : ''}`}
+          onClick={() => setActiveView('videos')}
+        >
+          <Tv size={24} strokeWidth={isVideos ? 2.5 : 2} />
+          <span>Videos</span>
+        </button>
+      )}
 
       <button
         className={`spotify-nav-tab ${isLibrary ? 'active' : ''}`}

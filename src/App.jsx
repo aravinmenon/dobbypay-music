@@ -33,12 +33,15 @@ import AuthGate from './components/AuthGate';
 import { applyAppSurface, isWebSurface } from './utils/appSurface';
 
 function MainLayout() {
-  const { activeView, sidebarOpen, setSidebarOpen, searchQuery } = usePlayer();
+  const { activeView, sidebarOpen, setSidebarOpen, searchQuery, featureFlags } = usePlayer();
   const contentRef = useRef(null);
   const [isWeb, setIsWeb] = useState(() => isWebSurface());
 
   useEffect(() => {
-    setIsWeb(applyAppSurface() === 'web');
+    const syncSurface = () => setIsWeb(applyAppSurface() === 'web');
+    syncSurface();
+    window.addEventListener('resize', syncSurface);
+    return () => window.removeEventListener('resize', syncSurface);
   }, []);
 
   // Open a fresh page at the top — never leave the user scrolled mid-page
@@ -65,7 +68,7 @@ function MainLayout() {
           {activeView === 'languages' && <LanguagesView />}
           {activeView === 'directors' && <MusicDirectorsView />}
           {activeView === 'actors' && <ActorsView />}
-          {activeView === 'videos' && <VideosView />}
+          {activeView === 'videos' && featureFlags?.videosPage && <VideosView />}
           {activeView === 'indian' && <IndianMusicHub />}
           {activeView === 'freetouse' && <FreeToUseHub />}
           {activeView === 'search' && <SearchView />}
