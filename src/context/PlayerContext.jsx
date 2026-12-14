@@ -148,12 +148,20 @@ export function PlayerProvider({ children }) {
   const [activeView, setActiveViewRaw] = useState('home'); // 'home', 'search', 'library', 'playlist', 'liked'
   const activeViewRef = useRef('home');
   const viewHistoryRef = useRef([]);
+  const forwardHistoryRef = useRef([]);
+  const [canGoBack, setCanGoBack] = useState(false);
+  const [canGoForward, setCanGoForward] = useState(false);
+
+  const syncNavState = () => {
+    setCanGoBack(viewHistoryRef.current.length > 0 || activeViewRef.current !== 'home');
+    setCanGoForward(forwardHistoryRef.current.length > 0);
+  };
 
   useEffect(() => {
     activeViewRef.current = activeView;
   }, [activeView]);
 
-  /** Navigate and record history so Android/hardware Back can return to the previous screen. */
+  /** Navigate and record history so Android/hardware Back and TopNav arrows work seamlessly. */
   const setActiveView = (next) => {
     const resolved = typeof next === 'function' ? next(activeViewRef.current) : next;
     if (!resolved || resolved === activeViewRef.current) return;
@@ -161,24 +169,49 @@ export function PlayerProvider({ children }) {
     if (viewHistoryRef.current.length > 40) {
       viewHistoryRef.current = viewHistoryRef.current.slice(-40);
     }
+    forwardHistoryRef.current = [];
     activeViewRef.current = resolved;
     setActiveViewRaw(resolved);
+    syncNavState();
   };
 
   const goBackView = () => {
     while (viewHistoryRef.current.length > 0) {
       const prev = viewHistoryRef.current.pop();
       if (prev && prev !== activeViewRef.current) {
+        forwardHistoryRef.current.push(activeViewRef.current);
+        if (forwardHistoryRef.current.length > 40) {
+          forwardHistoryRef.current = forwardHistoryRef.current.slice(-40);
+        }
         activeViewRef.current = prev;
         setActiveViewRaw(prev);
+        syncNavState();
         return true;
       }
     }
     if (activeViewRef.current !== 'home') {
+      forwardHistoryRef.current.push(activeViewRef.current);
       activeViewRef.current = 'home';
       setActiveViewRaw('home');
+      syncNavState();
       return true;
     }
+    syncNavState();
+    return false;
+  };
+
+  const goForwardView = () => {
+    while (forwardHistoryRef.current.length > 0) {
+      const next = forwardHistoryRef.current.pop();
+      if (next && next !== activeViewRef.current) {
+        viewHistoryRef.current.push(activeViewRef.current);
+        activeViewRef.current = next;
+        setActiveViewRaw(next);
+        syncNavState();
+        return true;
+      }
+    }
+    syncNavState();
     return false;
   };
 
@@ -2695,7 +2728,11 @@ const toggleLosslessMode = () => {
         setCustomThemeAction,
         showThemeModal,
         setShowThemeModal,
-        navigateToView
+        navigateToView,
+        goBackView,
+        goForwardView,
+        canGoBack,
+        canGoForward
       }}
     >
       {children}

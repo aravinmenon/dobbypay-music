@@ -227,10 +227,16 @@ export default function ActorsView() {
         )}
 
         {isLoading && filteredSongs.length === 0 && (
-          <div className="sp-director-loading">
-            <Loader2 size={28} className="spin-animation" color="var(--spotify-green)" />
-            <p>Fetching actor songs from catalog…</p>
-            <span>This can take a few seconds for big stars</span>
+          <div className="sp-skeleton-list" aria-label="Loading actor songs">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="sp-skeleton-row">
+                <div className="skeleton-shimmer sp-skeleton-thumb" />
+                <div className="sp-skeleton-lines">
+                  <div className="skeleton-shimmer sp-skeleton-line-lg" />
+                  <div className="skeleton-shimmer sp-skeleton-line-sm" />
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
@@ -257,7 +263,14 @@ export default function ActorsView() {
                   loading="lazy"
                 />
                 <div className="sp-song-meta">
-                  <span className="sp-song-title">{track.title}</span>
+                  <span className="sp-song-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span>{track.title}</span>
+                    {isCurrent && isPlaying && (
+                      <span className="eq-bars" aria-hidden="true">
+                        <span /><span /><span />
+                      </span>
+                    )}
+                  </span>
                   <span className="sp-song-artist">
                     {track.artist || track.singers || activeActor.name}
                     {track.album ? ` · ${track.album}` : ''}

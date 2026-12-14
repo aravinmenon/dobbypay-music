@@ -143,7 +143,7 @@ export default function NowPlayingModal() {
     <div
       className="spotify-nowplaying-overlay"
       style={{
-        background: `linear-gradient(180deg, ${trackThemeColor} 0%, #200d04 45%, #100602 100%)`
+        background: `radial-gradient(circle at 50% 24%, ${trackThemeColor}cc 0%, transparent 62%), linear-gradient(180deg, ${trackThemeColor} 0%, #200d04 45%, #100602 100%)`
       }}
     >
       {/* ─── Top Bar: Collapse Chevron, Playlist Title, More Options ─── */}
@@ -406,8 +406,10 @@ export default function NowPlayingModal() {
           className={`spotify-np-control-btn ${isRepeat !== 'off' ? 'active-green' : ''}`}
           onClick={toggleRepeat}
           title={`Repeat Mode: ${isRepeat}`}
+          style={{ position: 'relative' }}
         >
           <Repeat size={20} color={isRepeat !== 'off' ? '#1db954' : '#ffffff'} />
+          {isRepeat === 'one' && <span className="repeat-one-badge">1</span>}
           {isRepeat !== 'off' && <span className="spotify-active-dot" />}
         </button>
       </div>

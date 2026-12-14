@@ -204,7 +204,17 @@ export default function PlayerBar() {
       {/* ════════════════════════════════════════════════════════════════
           2. SPOTIFY DESKTOP PLAYER BAR (EXPANDED DOCKED EXPERIENCE)
           ════════════════════════════════════════════════════════════════ */}
-      <footer className="player-bar spotify-desktop-player">
+      <footer
+        className="player-bar spotify-desktop-player"
+        style={{
+          boxShadow: isPlaying && currentTrack.color
+            ? `0 -4px 28px ${currentTrack.color}26`
+            : undefined,
+          borderTop: isPlaying && currentTrack.color
+            ? `1px solid ${currentTrack.color}44`
+            : undefined
+        }}
+      >
         {/* Left Track Info */}
         <div className="player-left">
           <img
@@ -216,7 +226,14 @@ export default function PlayerBar() {
             title="Click to view full player"
           />
           <div className="player-track-info" onClick={() => setShowNowPlaying(true)} style={{ cursor: 'pointer' }}>
-            <span className="player-track-title">{currentTrack.title}</span>
+            <span className="player-track-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span>{currentTrack.title}</span>
+              {isPlaying && (
+                <span className="eq-bars" aria-hidden="true">
+                  <span /><span /><span />
+                </span>
+              )}
+            </span>
             <span className="player-track-artist">{currentTrack.singers || currentTrack.artist}</span>
           </div>
           <button
@@ -301,8 +318,10 @@ export default function PlayerBar() {
               className={`control-btn hide-mobile ${isRepeat !== 'off' ? 'active' : ''}`}
               onClick={toggleRepeat}
               title={`Repeat: ${isRepeat}`}
+              style={{ position: 'relative' }}
             >
               <Repeat size={18} />
+              {isRepeat === 'one' && <span className="repeat-one-badge">1</span>}
             </button>
           </div>
 

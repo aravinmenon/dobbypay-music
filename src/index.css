@@ -7482,3 +7482,88 @@ body.in-pip-mode .spotify-floating-title {
   color: #9aa3af;
   line-height: 1.4;
 }
+
+/* ─── Animated Equalizer Bars ─── */
+.eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  flex-shrink: 0;
+}
+.eq-bars span {
+  width: 2.5px;
+  background: var(--spotify-green, #1db954);
+  border-radius: 2px;
+  animation: eqBounce 0.75s ease-in-out infinite alternate;
+}
+.eq-bars span:nth-child(1) { height: 45%; animation-delay: 0s; }
+.eq-bars span:nth-child(2) { height: 100%; animation-delay: 0.2s; }
+.eq-bars span:nth-child(3) { height: 65%; animation-delay: 0.4s; }
+
+@keyframes eqBounce {
+  0% { transform: scaleY(0.35); transform-origin: bottom; }
+  100% { transform: scaleY(1); transform-origin: bottom; }
+}
+
+/* ─── Repeat-1 Badge ─── */
+.repeat-one-badge {
+  position: absolute;
+  top: 2px;
+  right: 1px;
+  min-width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: var(--spotify-green, #1db954);
+  color: #000;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 13px;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* ─── Shimmer Loading Skeletons ─── */
+.skeleton-shimmer {
+  background: linear-gradient(90deg, rgba(255,255,255,0.06) 25%, rgba(255,255,255,0.14) 50%, rgba(255,255,255,0.06) 75%);
+  background-size: 200% 100%;
+  animation: shimmerSlide 1.4s infinite linear;
+  border-radius: 8px;
+}
+@keyframes shimmerSlide {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.sp-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 6px 0;
+}
+.sp-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.sp-skeleton-thumb {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+}
+.sp-skeleton-lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sp-skeleton-line-lg {
+  height: 13px;
+  width: 58%;
+}
+.sp-skeleton-line-sm {
+  height: 10px;
+  width: 36%;
+}

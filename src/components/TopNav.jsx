@@ -6,6 +6,10 @@ export default function TopNav() {
   const {
     activeView,
     setActiveView,
+    goBackView,
+    goForwardView,
+    canGoBack,
+    canGoForward,
     searchQuery,
     setSearchQuery,
     dobbyWallet,
@@ -39,10 +43,32 @@ export default function TopNav() {
         </button>
 
         <div className="nav-arrows" style={{ display: 'flex', gap: '8px' }}>
-          <button className="create-pl-btn" style={{ background: 'rgba(0,0,0,0.5)' }}>
+          <button
+            type="button"
+            className="create-pl-btn"
+            onClick={goBackView}
+            disabled={!canGoBack}
+            title="Go Back"
+            style={{
+              background: 'rgba(0,0,0,0.5)',
+              opacity: canGoBack ? 1 : 0.4,
+              cursor: canGoBack ? 'pointer' : 'default'
+            }}
+          >
             <ChevronLeft size={20} />
           </button>
-          <button className="create-pl-btn" style={{ background: 'rgba(0,0,0,0.5)' }}>
+          <button
+            type="button"
+            className="create-pl-btn"
+            onClick={goForwardView}
+            disabled={!canGoForward}
+            title="Go Forward"
+            style={{
+              background: 'rgba(0,0,0,0.5)',
+              opacity: canGoForward ? 1 : 0.4,
+              cursor: canGoForward ? 'pointer' : 'default'
+            }}
+          >
             <ChevronRight size={20} />
           </button>
         </div>
