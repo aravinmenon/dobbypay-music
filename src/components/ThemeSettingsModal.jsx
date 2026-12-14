@@ -191,6 +191,26 @@ export const THEME_TEMPLATES = [
     defaultMode: 'dark'
   },
   {
+    id: 'indigo-wave',
+    name: 'Indigo Wave',
+    description: 'Deep indigo + lavender waveform dock',
+    primaryColor: '#7C3AED',
+    secondaryColor: '#A78BFA',
+    gradient: 'linear-gradient(135deg, #1E1B8B 0%, #6D28D9 55%, #A78BFA 100%)',
+    badge: 'UI #15',
+    defaultMode: 'dark'
+  },
+  {
+    id: 'teal-holo',
+    name: 'Teal Holo',
+    description: 'Teal frosted glass + neon pink-cyan',
+    primaryColor: '#22D3EE',
+    secondaryColor: '#EC4899',
+    gradient: 'linear-gradient(135deg, #0D9488 0%, #22D3EE 50%, #EC4899 100%)',
+    badge: 'UI #16',
+    defaultMode: 'dark'
+  },
+  {
     id: 'custom',
     name: 'Custom Colors',
     description: 'Pick your own accent colors',

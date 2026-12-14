@@ -5985,6 +5985,52 @@ body.in-pip-mode .spotify-floating-title {
   --border-focus: rgba(29, 185, 84, 0.55);
 }
 
+/* 20. UI #15 — Indigo Wave (Deep Indigo + Lavender Waveform Dock) */
+:root[data-template="indigo-wave"], [data-template="indigo-wave"] {
+  --bg-base: #13114A;
+  --bg-surface: #1E1B6D;
+  --bg-card: rgba(139, 92, 246, 0.16);
+  --bg-card-hover: rgba(167, 139, 250, 0.25);
+  --bg-elevated: #2D268A;
+  --dobby-orange: #A78BFA;
+  --dobby-orange-hover: #C4B5FD;
+  --dobby-orange-glow: rgba(167, 139, 250, 0.48);
+  --dobby-gradient: linear-gradient(135deg, #4338CA 0%, #7C3AED 55%, #A78BFA 100%);
+  --dobby-card-gradient: linear-gradient(135deg, #312E81 0%, #7C3AED 100%);
+  --spotify-green: #A78BFA;
+  --spotify-green-hover: #C4B5FD;
+  --spotify-green-glow: rgba(167, 139, 250, 0.4);
+  --border-focus: rgba(167, 139, 250, 0.6);
+}
+
+/* 21. UI #16 — Teal Holo (Teal Frosted Glass + Neon Pink-Cyan) */
+:root[data-template="teal-holo"], [data-template="teal-holo"] {
+  --bg-base: #0F3E47;
+  --bg-surface: #14535E;
+  --bg-card: rgba(255, 255, 255, 0.14);
+  --bg-card-hover: rgba(255, 255, 255, 0.22);
+  --bg-elevated: #1A6775;
+  --dobby-orange: #22D3EE;
+  --dobby-orange-hover: #EC4899;
+  --dobby-orange-glow: rgba(34, 211, 238, 0.45);
+  --dobby-gradient: linear-gradient(135deg, #22D3EE 0%, #EC4899 100%);
+  --dobby-card-gradient: linear-gradient(135deg, #14B8A6 0%, #EC4899 100%);
+  --spotify-green: #22D3EE;
+  --spotify-green-hover: #67E8F9;
+  --spotify-green-glow: rgba(34, 211, 238, 0.4);
+  --border-focus: rgba(236, 72, 153, 0.55);
+}
+
+/* Frosted Glass Polish for Holo Glass & Teal Holo */
+[data-template="holo-glass"] .player-bar,
+[data-template="teal-holo"] .player-bar,
+[data-template="holo-glass"] .spotify-floating-player,
+[data-template="teal-holo"] .spotify-floating-player {
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+}
+
 /* Custom colors are applied via inline CSS variables from PlayerContext */
 
 /* ==========================================================================
