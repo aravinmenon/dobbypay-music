@@ -263,7 +263,9 @@ export default function IndianMusicHub() {
               {visibleDirectors.map(dir => {
                 const isSelected = selectedDirector === dir.name;
                 const dirTracks = filterTracks({ director: dir.name });
-                const totalCount = Math.max(dirTracks.length, 97);
+                const totalCount = isSelected && isApiMode && apiTracks.length > 0
+                  ? apiTracks.length
+                  : dirTracks.length;
 
                 return (
                   <div
@@ -278,7 +280,7 @@ export default function IndianMusicHub() {
                     <div className="hub-director-img-wrap">
                       <img src={dir.coverUrl} alt={dir.name} className="hub-director-img" />
                       <div className="hub-director-lang-badge">{dir.language.toUpperCase()}</div>
-                      <div className="hub-director-song-badge">🎵 {totalCount} Songs</div>
+                      <div className="hub-director-song-badge">🎵 {totalCount} {totalCount === 1 ? 'Song' : 'Songs'}</div>
                       <button
                         className="hub-director-play"
                         onClick={(e) => {
@@ -332,10 +334,10 @@ export default function IndianMusicHub() {
           {searchQuery
             ? `🔍 Results for "${searchQuery}" (${displayTracks.length} songs)`
             : selectedDirector
-            ? `🎵 ${selectedDirector} — All Songs (${displayTracks.length})`
-            : selectedCategory === 'bgm'
-            ? `🎬 BGMs & Background Scores (${displayTracks.length})`
-            : `🎵 ${currentLang.name} Songs (${displayTracks.length})`
+              ? `🎵 ${selectedDirector} — All Songs (${displayTracks.length})`
+              : selectedCategory === 'bgm'
+                ? `🎬 BGMs & Background Scores (${displayTracks.length})`
+                : `🎵 ${currentLang.name} Songs (${displayTracks.length})`
           }
         </h3>
 
