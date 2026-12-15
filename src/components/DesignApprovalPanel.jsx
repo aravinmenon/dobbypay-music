@@ -76,6 +76,7 @@ export default function DesignApprovalPanel({ accent = '#FF6B00', triggerToast }
   };
 
   const pending = requests.filter((r) => r.status === 'pending');
+  const history = requests.filter((r) => r.status === 'approved' || r.status === 'rejected');
 
   if (loading) {
     return (
@@ -209,6 +210,64 @@ export default function DesignApprovalPanel({ accent = '#FF6B00', triggerToast }
                       <Ban size={14} /> Reject
                     </button>
                   </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className="brand-release-card">
+        <div className="brand-release-card-head">
+          <CheckCircle2 size={18} color={accent} />
+          <h3>Approval &amp; Review History ({history.length})</h3>
+        </div>
+        {history.length === 0 ? (
+          <p className="brand-release-hint">
+            No reviewed design requests yet.
+          </p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {history.slice(0, 15).map((r) => {
+              const tpl = THEME_TEMPLATES.find((t) => t.id === r.templateId);
+              const isApproved = r.status === 'approved';
+              return (
+                <div
+                  key={r.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    flexWrap: 'wrap',
+                    padding: '8px 12px',
+                    borderRadius: 10,
+                    background: 'rgba(255,255,255,0.03)',
+                    border: '1px solid rgba(255,255,255,0.07)',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '0.83rem', color: '#fff' }}>
+                      {r.userName} · <strong>{tpl?.name || r.templateId}</strong> ({r.themeMode})
+                    </div>
+                    <div style={{ fontSize: '0.73rem', color: '#a1a1aa', marginTop: 2 }}>
+                      Reviewed by {r.reviewedBy || 'Admin'}
+                      {r.scope ? ` · Scope: ${r.scope === 'global' ? 'All Users' : 'User Only'}` : ''}
+                      {r.reviewedAt ? ` · ${new Date(r.reviewedAt).toLocaleString()}` : ''}
+                    </div>
+                  </div>
+                  <span
+                    style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 800,
+                      padding: '3px 10px',
+                      borderRadius: 999,
+                      background: isApproved ? 'rgba(34, 197, 94, 0.16)' : 'rgba(239, 68, 68, 0.16)',
+                      color: isApproved ? '#4ade80' : '#f87171',
+                    }}
+                  >
+                    {isApproved ? 'Approved' : 'Rejected'}
+                  </span>
                 </div>
               );
             })}

@@ -4,7 +4,7 @@ import { getSongCoverUrl } from '../services/phoneStorage';
 import {
   Play, Pause, Square, SkipBack, SkipForward, Shuffle, Repeat,
   Heart, Volume2, VolumeX, Mic2, Activity, Zap, Headphones, CheckCircle2,
-  RotateCcw, RotateCw, Check, ListMusic, Film
+  RotateCcw, RotateCw, Check, ListMusic, Film, Sliders
 } from 'lucide-react';
 
 function formatTime(secs) {
@@ -45,6 +45,9 @@ export default function PlayerBar() {
     setShowLyrics,
     setShowNowPlaying,
     setShowQueue,
+    setShowAudioControls,
+    eqEnabled,
+    sleepTimerMode,
     openTipModal,
     songCoverVersion,
     openMusicVideo,
@@ -360,6 +363,14 @@ export default function PlayerBar() {
             title="Web Audio Visualizer"
           >
             <Activity size={18} />
+          </button>
+
+          <button
+            className={`control-btn ${eqEnabled || sleepTimerMode !== 'off' ? 'active' : ''}`}
+            onClick={() => setShowAudioControls(true)}
+            title="Equalizer, Sleep Timer & Crossfade"
+          >
+            <Sliders size={18} />
           </button>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '120px' }}>

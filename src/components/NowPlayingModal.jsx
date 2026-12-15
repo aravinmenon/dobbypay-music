@@ -5,7 +5,7 @@ import { getConnectedBluetoothDeviceName } from '../services/bluetoothAudio';
 import {
   ChevronDown, MoreVertical, Play, Pause, SkipBack, SkipForward,
   Shuffle, Repeat, Headphones, Share2, ListMusic,
-  RotateCcw, RotateCw, Heart, Plus, Check, Layers, Film
+  RotateCcw, RotateCw, Heart, Plus, Check, Layers, Film, Sliders
 } from 'lucide-react';
 function formatTime(secs) {
   if (isNaN(secs) || secs === null) return "0:00";
@@ -46,6 +46,9 @@ export default function NowPlayingModal() {
     setShowNowPlaying,
     setShowLyrics,
     setShowQueue,
+    setShowAudioControls,
+    eqEnabled,
+    sleepTimerMode,
     triggerToast,
     openMusicVideo,
     videoLoading,
@@ -458,6 +461,13 @@ export default function NowPlayingModal() {
           </button>
           <button className="spotify-np-footer-btn" title="Share song">
             <Share2 size={20} color="#ffffff" />
+          </button>
+          <button
+            className="spotify-np-footer-btn"
+            onClick={() => setShowAudioControls(true)}
+            title="Equalizer, Sleep Timer & Crossfade"
+          >
+            <Sliders size={20} color={eqEnabled || sleepTimerMode !== 'off' ? '#1db954' : '#ffffff'} />
           </button>
           <button
             className="spotify-np-footer-btn"

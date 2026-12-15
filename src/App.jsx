@@ -1,36 +1,39 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { PlayerProvider, usePlayer } from './context/PlayerContext';
 import Sidebar from './components/Sidebar';
 import WebSidebar from './components/WebSidebar';
 import TopNav from './components/TopNav';
 import PlayerBar from './components/PlayerBar';
 import HomeView from './components/HomeView';
-import SearchView from './components/SearchView';
-import PlaylistView from './components/PlaylistView';
-import LibraryView from './components/LibraryView';
-import IndianMusicHub from './components/IndianMusicHub';
-import LanguagesView from './components/LanguagesView';
-import MusicDirectorsView from './components/MusicDirectorsView';
-import ActorsView from './components/ActorsView';
-import VideosView from './components/VideosView';
-import FreeToUseHub from './components/FreeToUseHub';
-import AudioVisualizer from './components/AudioVisualizer';
-import LyricsModal from './components/LyricsModal';
-import DobbyPayTipModal from './components/DobbyPayTipModal';
-import DobbyPayWalletModal from './components/DobbyPayWalletModal';
-import DobbyAuthModal from './components/DobbyAuthModal';
 import DobbyPayToast from './components/DobbyPayToast';
 import BottomNav from './components/BottomNav';
-import NowPlayingModal from './components/NowPlayingModal';
-import VideoPlayerModal from './components/VideoPlayerModal';
-import SuperAdminStorageModal from './components/SuperAdminStorageModal';
-import AdminPanel from './components/AdminPanel';
-import ThemeSettingsModal from './components/ThemeSettingsModal';
-import SettingsView from './components/SettingsView';
-import HistoryView from './components/HistoryView';
-import QueueSheet from './components/QueueSheet';
 import AuthGate from './components/AuthGate';
 import { applyAppSurface, isWebSurface } from './utils/appSurface';
+
+// Lazy-loaded heavy views & modals to reduce initial JS bundle size
+const SearchView = lazy(() => import('./components/SearchView'));
+const PlaylistView = lazy(() => import('./components/PlaylistView'));
+const LibraryView = lazy(() => import('./components/LibraryView'));
+const IndianMusicHub = lazy(() => import('./components/IndianMusicHub'));
+const LanguagesView = lazy(() => import('./components/LanguagesView'));
+const MusicDirectorsView = lazy(() => import('./components/MusicDirectorsView'));
+const ActorsView = lazy(() => import('./components/ActorsView'));
+const VideosView = lazy(() => import('./components/VideosView'));
+const FreeToUseHub = lazy(() => import('./components/FreeToUseHub'));
+const AudioVisualizer = lazy(() => import('./components/AudioVisualizer'));
+const LyricsModal = lazy(() => import('./components/LyricsModal'));
+const DobbyPayTipModal = lazy(() => import('./components/DobbyPayTipModal'));
+const DobbyPayWalletModal = lazy(() => import('./components/DobbyPayWalletModal'));
+const DobbyAuthModal = lazy(() => import('./components/DobbyAuthModal'));
+const NowPlayingModal = lazy(() => import('./components/NowPlayingModal'));
+const VideoPlayerModal = lazy(() => import('./components/VideoPlayerModal'));
+const SuperAdminStorageModal = lazy(() => import('./components/SuperAdminStorageModal'));
+const AdminPanel = lazy(() => import('./components/AdminPanel'));
+const ThemeSettingsModal = lazy(() => import('./components/ThemeSettingsModal'));
+const AudioControlsModal = lazy(() => import('./components/AudioControlsModal'));
+const SettingsView = lazy(() => import('./components/SettingsView'));
+const HistoryView = lazy(() => import('./components/HistoryView'));
+const QueueSheet = lazy(() => import('./components/QueueSheet'));
 
 function MainLayout() {
   const { activeView, sidebarOpen, setSidebarOpen, searchQuery, featureFlags } = usePlayer();
@@ -64,31 +67,36 @@ function MainLayout() {
         <Sidebar />
         <main className="content-wrapper" ref={contentRef}>
           <TopNav />
-          {activeView === 'home' && <HomeView />}
-          {activeView === 'languages' && <LanguagesView />}
-          {activeView === 'directors' && <MusicDirectorsView />}
-          {activeView === 'actors' && <ActorsView />}
-          {activeView === 'videos' && featureFlags?.videosPage && <VideosView />}
-          {activeView === 'indian' && <IndianMusicHub />}
-          {activeView === 'freetouse' && <FreeToUseHub />}
-          {activeView === 'search' && <SearchView />}
-          {activeView === 'library' && <LibraryView />}
-          {activeView === 'playlist' && <PlaylistView />}
-          {activeView === 'liked' && <LibraryView />}
-          {activeView === 'settings' && <SettingsView />}
-          {activeView === 'history' && <HistoryView />}
+          <Suspense fallback={null}>
+            {activeView === 'home' && <HomeView />}
+            {activeView === 'languages' && <LanguagesView />}
+            {activeView === 'directors' && <MusicDirectorsView />}
+            {activeView === 'actors' && <ActorsView />}
+            {activeView === 'videos' && featureFlags?.videosPage && <VideosView />}
+            {activeView === 'indian' && <IndianMusicHub />}
+            {activeView === 'freetouse' && <FreeToUseHub />}
+            {activeView === 'search' && <SearchView />}
+            {activeView === 'library' && <LibraryView />}
+            {activeView === 'playlist' && <PlaylistView />}
+            {activeView === 'liked' && <LibraryView />}
+            {activeView === 'settings' && <SettingsView />}
+            {activeView === 'history' && <HistoryView />}
+          </Suspense>
         </main>
-        <LyricsModal />
-        <AudioVisualizer />
-        <NowPlayingModal />
-        <VideoPlayerModal />
-        <QueueSheet />
-        <ThemeSettingsModal />
-        <DobbyPayTipModal />
-        <DobbyPayWalletModal />
-        <DobbyAuthModal />
-        <SuperAdminStorageModal />
-        <AdminPanel />
+        <Suspense fallback={null}>
+          <LyricsModal />
+          <AudioVisualizer />
+          <NowPlayingModal />
+          <VideoPlayerModal />
+          <QueueSheet />
+          <ThemeSettingsModal />
+          <AudioControlsModal />
+          <DobbyPayTipModal />
+          <DobbyPayWalletModal />
+          <DobbyAuthModal />
+          <SuperAdminStorageModal />
+          <AdminPanel />
+        </Suspense>
         <DobbyPayToast />
       </div>
       <PlayerBar />

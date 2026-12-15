@@ -2,8 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { usePlayer } from '../context/PlayerContext';
 import { ALL_ACTORS } from '../data/indianMusicData';
 import { getSongCoverUrl } from '../services/phoneStorage';
-import { Heart, Play, Disc3, Clapperboard } from 'lucide-react';
+import { Heart, Play, Disc3, Clapperboard, Radio } from 'lucide-react';
 import { buildDailyMixQueue } from '../services/dailyMix';
+import { MOOD_RADIOS, DECADE_RADIOS, buildMoodRadioQueue, buildDecadeRadioQueue } from '../services/radioEngine';
 
 const LIKED_QUICK = {
   id: 'liked',
@@ -138,6 +139,36 @@ export default function HomeView() {
     playTrack(mix.queue[0], mix.queue);
     setShowQueue(true);
     triggerToast(`${mix.badge} · ${mix.queue.length} songs`);
+  };
+
+  const [radioBusy, setRadioBusy] = useState('');
+
+  const handlePlayMoodRadio = async (mood) => {
+    if (radioBusy) return;
+    setRadioBusy(mood.id);
+    try {
+      const queue = await buildMoodRadioQueue(mood.id);
+      if (queue.length > 0) {
+        playTrack(queue[0], queue);
+        triggerToast(`📻 ${mood.title} Radio · ${queue.length} songs`);
+      }
+    } finally {
+      setRadioBusy('');
+    }
+  };
+
+  const handlePlayDecadeRadio = async (decade) => {
+    if (radioBusy) return;
+    setRadioBusy(decade.id);
+    try {
+      const queue = await buildDecadeRadioQueue(decade.id);
+      if (queue.length > 0) {
+        playTrack(queue[0], queue);
+        triggerToast(`📻 ${decade.title} Radio · ${queue.length} songs`);
+      }
+    } finally {
+      setRadioBusy('');
+    }
   };
 
   const quickAccess = useMemo(() => {
@@ -293,6 +324,80 @@ export default function HomeView() {
               </div>
               <p className="sp-mix-artists">{mix.artists}</p>
               <p className="sp-mix-count">{mix.queue.length} songs · plays now</p>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Smart Mood Radio */}
+      <section className="sp-shelf">
+        <div className="sp-shelf-head">
+          <h2>Smart Mood Radio</h2>
+        </div>
+        <div className="sp-shelf-row">
+          {MOOD_RADIOS.map((mood) => (
+            <button
+              key={mood.id}
+              type="button"
+              className="sp-mix-card"
+              disabled={!!radioBusy}
+              onClick={() => handlePlayMoodRadio(mood)}
+            >
+              <div
+                className="sp-mix-art"
+                style={{
+                  background: `linear-gradient(135deg, ${mood.color} 0%, #111827 100%)`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: 112,
+                  borderRadius: 10,
+                }}
+              >
+                <Radio size={34} color="#fff" />
+                <span className="sp-mix-badge" style={{ background: mood.color }}>
+                  {radioBusy === mood.id ? 'Loading…' : mood.title}
+                </span>
+              </div>
+              <p className="sp-mix-artists">{mood.title}</p>
+              <p className="sp-mix-count">{mood.subtitle}</p>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Decade Radio */}
+      <section className="sp-shelf">
+        <div className="sp-shelf-head">
+          <h2>Decade Radio</h2>
+        </div>
+        <div className="sp-shelf-row">
+          {DECADE_RADIOS.map((dec) => (
+            <button
+              key={dec.id}
+              type="button"
+              className="sp-mix-card"
+              disabled={!!radioBusy}
+              onClick={() => handlePlayDecadeRadio(dec)}
+            >
+              <div
+                className="sp-mix-art"
+                style={{
+                  background: `linear-gradient(135deg, ${dec.color} 0%, #090d16 100%)`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: 112,
+                  borderRadius: 10,
+                }}
+              >
+                <Disc3 size={34} color="#fff" />
+                <span className="sp-mix-badge" style={{ background: dec.color }}>
+                  {radioBusy === dec.id ? 'Loading…' : dec.id}
+                </span>
+              </div>
+              <p className="sp-mix-artists">{dec.title}</p>
+              <p className="sp-mix-count">{dec.subtitle}</p>
             </button>
           ))}
         </div>

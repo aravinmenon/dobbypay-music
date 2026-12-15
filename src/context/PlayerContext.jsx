@@ -31,6 +31,16 @@ import { findTrackInLanguage, languageMeta } from '../services/songLanguageVaria
 
 const PlayerContext = createContext();
 
+export const EQ_FREQUENCIES = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+export const EQ_PRESETS = {
+  flat: { label: 'Flat', bands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+  bassBoost: { label: 'Bass Boost', bands: [7, 6, 5, 3, 1, 0, 0, 1, 2, 2] },
+  vocal: { label: 'Vocal', bands: [-2, -2, -1, 2, 4, 5, 4, 2, 0, -1] },
+  melody: { label: 'Melody', bands: [2, 3, 1, 0, 2, 3, 4, 3, 2, 1] },
+  classical: { label: 'Classical', bands: [4, 3, 2, 0, -1, -1, 0, 2, 3, 4] },
+  nightMode: { label: 'Night Mode', bands: [-4, -3, -1, 2, 3, 2, 1, -1, -3, -4] },
+};
+
 function readSavedPlaybackSession() {
   try {
     return loadPlaybackSession();
@@ -108,6 +118,8 @@ export function PlayerProvider({ children }) {
   const audioCtxRef = useRef(null);
   const analyserRef = useRef(null);
   const sourceNodeRef = useRef(null);
+  const eqFiltersRef = useRef([]);
+  const sleepFadeIntervalRef = useRef(null);
   /** Listening analytics session for Admin/Super Admin dashboards */
   const playSessionRef = useRef(null);
   const currentUserRef = useRef(null);
@@ -119,6 +131,48 @@ export function PlayerProvider({ children }) {
   const [duration, setDuration] = useState(initialTrack.durationSec || MOCK_TRACKS[0].durationSec);
   const [volume, setVolume] = useState(0.8);
   const [isMuted, setIsMuted] = useState(false);
+  const volumeRef = useRef(0.8);
+  const isMutedRef = useRef(false);
+  useEffect(() => { volumeRef.current = volume; }, [volume]);
+  useEffect(() => { isMutedRef.current = isMuted; }, [isMuted]);
+
+  // ─── Sleep Timer State ───
+  const [sleepTimerMode, setSleepTimerMode] = useState('off'); // 'off' | '15' | '30' | '60' | 'track'
+  const [sleepTimerRemainingSec, setSleepTimerRemainingSec] = useState(0);
+  const sleepTimerModeRef = useRef('off');
+  useEffect(() => { sleepTimerModeRef.current = sleepTimerMode; }, [sleepTimerMode]);
+
+  // ─── Crossfade State (0 = Gapless, 2..8s = Smooth Crossfade) ───
+  const [crossfadeSec, setCrossfadeSec] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem('dobbypay_crossfade_sec'));
+      return Number.isFinite(saved) && saved >= 0 && saved <= 8 ? saved : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const crossfadeSecRef = useRef(crossfadeSec);
+  useEffect(() => {
+    crossfadeSecRef.current = crossfadeSec;
+    try { localStorage.setItem('dobbypay_crossfade_sec', String(crossfadeSec)); } catch {}
+  }, [crossfadeSec]);
+
+  // ─── 10-Band Audio Equalizer State ───
+  const [eqEnabled, setEqEnabled] = useState(() => {
+    try { return localStorage.getItem('dobbypay_eq_enabled') === '1'; } catch { return false; }
+  });
+  const [eqPreset, setEqPreset] = useState(() => {
+    try { return localStorage.getItem('dobbypay_eq_preset') || 'flat'; } catch { return 'flat'; }
+  });
+  const [eqBands, setEqBands] = useState(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem('dobbypay_eq_bands') || 'null');
+      return Array.isArray(raw) && raw.length === 10 ? raw : EQ_PRESETS.flat.bands;
+    } catch {
+      return EQ_PRESETS.flat.bands;
+    }
+  });
+  const [showAudioControls, setShowAudioControls] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
   const [playbackError, setPlaybackError] = useState(null);
   const [languageSwitchBusy, setLanguageSwitchBusy] = useState(false);
@@ -434,9 +488,14 @@ export function PlayerProvider({ children }) {
     } catch {}
   };
 
-  // Web Audio API Setup for Visualizer
+  // Web Audio API Setup for Visualizer & 10-Band Equalizer
   const initWebAudio = () => {
-    if (audioCtxRef.current) return;
+    if (audioCtxRef.current) {
+      if (audioCtxRef.current.state === 'suspended') {
+        audioCtxRef.current.resume().catch(() => {});
+      }
+      return;
+    }
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       const ctx = new AudioCtx();
@@ -444,9 +503,25 @@ export function PlayerProvider({ children }) {
       analyser.fftSize = 128;
 
       const source = ctx.createMediaElementSource(audioRef.current);
-      source.connect(analyser);
+
+      const filters = EQ_FREQUENCIES.map((freq, idx) => {
+        const filter = ctx.createBiquadFilter();
+        filter.type = idx === 0 ? 'lowshelf' : idx === EQ_FREQUENCIES.length - 1 ? 'highshelf' : 'peaking';
+        filter.frequency.value = freq;
+        filter.Q.value = 1.4;
+        filter.gain.value = eqEnabled ? (Number(eqBands[idx]) || 0) : 0;
+        return filter;
+      });
+
+      let prevNode = source;
+      filters.forEach((f) => {
+        prevNode.connect(f);
+        prevNode = f;
+      });
+      prevNode.connect(analyser);
       analyser.connect(ctx.destination);
 
+      eqFiltersRef.current = filters;
       audioCtxRef.current = ctx;
       analyserRef.current = analyser;
       sourceNodeRef.current = source;
@@ -454,6 +529,129 @@ export function PlayerProvider({ children }) {
       console.warn("Web Audio API CORS or initialization fallback:", err);
     }
   };
+
+  // Sync EQ gains & persistence
+  useEffect(() => {
+    try {
+      localStorage.setItem('dobbypay_eq_enabled', eqEnabled ? '1' : '0');
+      localStorage.setItem('dobbypay_eq_preset', eqPreset);
+      localStorage.setItem('dobbypay_eq_bands', JSON.stringify(eqBands));
+    } catch {}
+    if (eqFiltersRef.current.length === 10) {
+      eqFiltersRef.current.forEach((filter, idx) => {
+        filter.gain.value = eqEnabled ? (Number(eqBands[idx]) || 0) : 0;
+      });
+    }
+  }, [eqEnabled, eqPreset, eqBands]);
+
+  const toggleEqEnabled = () => {
+    initWebAudio();
+    setEqEnabled((prev) => {
+      const next = !prev;
+      triggerToast(next ? '🎛️ 10-Band Equalizer Enabled' : '🎛️ Equalizer Bypassed');
+      return next;
+    });
+  };
+
+  const applyEqPreset = (presetKey) => {
+    const preset = EQ_PRESETS[presetKey];
+    if (!preset) return;
+    initWebAudio();
+    setEqEnabled(true);
+    setEqPreset(presetKey);
+    setEqBands([...preset.bands]);
+    triggerToast(`🎛️ EQ Preset: ${preset.label}`);
+  };
+
+  const setEqBandGain = (index, db) => {
+    initWebAudio();
+    const clamped = Math.max(-12, Math.min(12, Number(db) || 0));
+    setEqEnabled(true);
+    setEqPreset('custom');
+    setEqBands((prev) => prev.map((v, i) => (i === index ? clamped : v)));
+  };
+
+  const resetEq = () => {
+    setEqPreset('flat');
+    setEqBands([...EQ_PRESETS.flat.bands]);
+    setEqEnabled(false);
+    triggerToast('🎛️ Equalizer Reset to Flat');
+  };
+
+  // Sleep Timer countdown + smooth 3s fade-out before pausing
+  const fadeOutAndPause = () => {
+    const audio = audioRef.current;
+    if (sleepFadeIntervalRef.current) clearInterval(sleepFadeIntervalRef.current);
+    const startVol = audio.volume || volumeRef.current || 0.8;
+    let step = 0;
+    const totalSteps = 15;
+    sleepFadeIntervalRef.current = setInterval(() => {
+      step += 1;
+      const ratio = Math.max(0, 1 - step / totalSteps);
+      audio.volume = startVol * ratio;
+      if (step >= totalSteps) {
+        clearInterval(sleepFadeIntervalRef.current);
+        sleepFadeIntervalRef.current = null;
+        audio.pause();
+        audio.volume = isMutedRef.current ? 0 : volumeRef.current;
+        setIsPlaying(false);
+        setSleepTimerMode('off');
+        setSleepTimerRemainingSec(0);
+        triggerToast('😴 Sleep Timer finished — playback paused');
+      }
+    }, 200);
+  };
+
+  const startSleepTimer = (mode) => {
+    if (sleepFadeIntervalRef.current) {
+      clearInterval(sleepFadeIntervalRef.current);
+      sleepFadeIntervalRef.current = null;
+    }
+    if (mode === 'off') {
+      setSleepTimerMode('off');
+      setSleepTimerRemainingSec(0);
+      triggerToast('⏰ Sleep Timer cancelled');
+      return;
+    }
+    if (mode === 'track') {
+      setSleepTimerMode('track');
+      setSleepTimerRemainingSec(0);
+      triggerToast('😴 Sleep Timer: Stop after current song');
+      return;
+    }
+    const mins = Number(mode);
+    if (Number.isFinite(mins) && mins > 0) {
+      setSleepTimerMode(String(mins));
+      setSleepTimerRemainingSec(mins * 60);
+      triggerToast(`😴 Sleep Timer set for ${mins} minutes`);
+    }
+  };
+
+  const cancelSleepTimer = () => startSleepTimer('off');
+
+  useEffect(() => {
+    if (sleepTimerMode === 'off' || sleepTimerMode === 'track') return undefined;
+    const id = setInterval(() => {
+      setSleepTimerRemainingSec((prev) => {
+        if (prev <= 1) {
+          clearInterval(id);
+          fadeOutAndPause();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [sleepTimerMode]);
+
+  useEffect(() => {
+    return () => {
+      if (sleepFadeIntervalRef.current) clearInterval(sleepFadeIntervalRef.current);
+      if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
+        audioCtxRef.current.close().catch(() => {});
+      }
+    };
+  }, []);
 
   // ─── MediaSession & Screen-Off / Background Next Track Automation ───
   const preloadedMapRef = useRef(new Set());
@@ -607,6 +805,15 @@ export function PlayerProvider({ children }) {
       if (audio.duration && audio.currentTime > audio.duration - 12) {
         preloadNextTrack();
       }
+
+      // Crossfade volume ramp-down near end of track
+      const cf = crossfadeSecRef.current;
+      if (cf > 0 && !isMutedRef.current && audio.duration && audio.duration > cf + 2 && !sleepFadeIntervalRef.current) {
+        const remaining = audio.duration - audio.currentTime;
+        if (remaining > 0 && remaining <= cf) {
+          audio.volume = volumeRef.current * Math.max(0.08, remaining / cf);
+        }
+      }
     };
 
     const handleWaiting = () => {
@@ -617,6 +824,9 @@ export function PlayerProvider({ children }) {
       setIsBuffering(false);
       setIsPlaying(true);
       setPlaybackError(null);
+      if (!sleepFadeIntervalRef.current) {
+        audio.volume = isMutedRef.current ? 0 : volumeRef.current;
+      }
       if ('mediaSession' in navigator) {
         navigator.mediaSession.playbackState = 'playing';
       }
@@ -695,6 +905,15 @@ export function PlayerProvider({ children }) {
       setIsBuffering(false);
       setPreviewEnded(false);
       keepAndroidTimersAlive();
+
+      if (sleepTimerModeRef.current === 'track') {
+        setSleepTimerMode('off');
+        setSleepTimerRemainingSec(0);
+        setIsPlaying(false);
+        audio.volume = isMutedRef.current ? 0 : volumeRef.current;
+        triggerToast('😴 Sleep Timer: Stopped after song ended');
+        return;
+      }
 
       if (isRepeatRef.current === 'one') {
         audio.currentTime = 0;
@@ -2668,6 +2887,23 @@ const toggleLosslessMode = () => {
         closeVideoPlayer,
         persistVideoProgress,
         analyserRef,
+        initWebAudio,
+        // Sleep Timer, 10-Band Equalizer & Crossfade
+        sleepTimerMode,
+        sleepTimerRemainingSec,
+        startSleepTimer,
+        cancelSleepTimer,
+        crossfadeSec,
+        setCrossfadeSec,
+        eqEnabled,
+        eqPreset,
+        eqBands,
+        toggleEqEnabled,
+        applyEqPreset,
+        setEqBandGain,
+        resetEq,
+        showAudioControls,
+        setShowAudioControls,
         playTrack,
         playAllSongs,
         togglePlay,
