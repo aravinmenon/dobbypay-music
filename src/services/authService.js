@@ -659,7 +659,7 @@ export async function fetchPublicBranding() {
     const res = await apiFetch('branding');
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.success !== false) return data;
-  } catch (_) {}
+  } catch (_) { }
   return { success: true, hasCustomLogo: false, logoUrl: null };
 }
 
@@ -698,12 +698,13 @@ export async function fetchApkBuildStatus() {
   return data;
 }
 
-export async function fetchActiveDesign() {
+export async function fetchActiveDesign(userId = null) {
   try {
-    const res = await apiFetch('design/active');
+    const query = userId ? `design/active?userId=${encodeURIComponent(userId)}` : 'design/active';
+    const res = await apiFetch(query);
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.active) return data.active;
-  } catch (_) {}
+  } catch (_) { }
   return null;
 }
 
@@ -740,10 +741,10 @@ export async function applyGlobalDesign({ templateId, themeMode = 'dark', custom
   return data;
 }
 
-export async function reviewDesignRequest(requestId, action) {
+export async function reviewDesignRequest(requestId, action, scope = 'user') {
   const res = await apiFetch(`admin/design/requests/${encodeURIComponent(requestId)}/review`, {
     method: 'POST',
-    body: JSON.stringify({ action }),
+    body: JSON.stringify({ action, scope }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.success === false) {
@@ -764,7 +765,7 @@ export async function fetchAdminUsers() {
         return data.users;
       }
     }
-  } catch (_) {}
+  } catch (_) { }
   return [];
 }
 
@@ -799,7 +800,7 @@ export async function approveUserAndSendEmail(userId, approvedBy = 'Super Admin'
         };
       }
     }
-  } catch (_) {}
+  } catch (_) { }
 
   throw new Error('Failed to approve user on server');
 }
@@ -811,14 +812,14 @@ export async function notifyAdminWhatsAppAuto(userOrPayload = {}) {
   const payload =
     typeof userOrPayload === 'object' && userOrPayload
       ? {
-          userId: userOrPayload.id || userOrPayload.userId || null,
-          name: userOrPayload.name || userOrPayload.fullName || userOrPayload.username,
-          username: userOrPayload.username || userOrPayload.name,
-          email: userOrPayload.email,
-          phone: userOrPayload.phone,
-          role: userOrPayload.role || 'client',
-          identifier: userOrPayload.email || userOrPayload.username || userOrPayload.name,
-        }
+        userId: userOrPayload.id || userOrPayload.userId || null,
+        name: userOrPayload.name || userOrPayload.fullName || userOrPayload.username,
+        username: userOrPayload.username || userOrPayload.name,
+        email: userOrPayload.email,
+        phone: userOrPayload.phone,
+        role: userOrPayload.role || 'client',
+        identifier: userOrPayload.email || userOrPayload.username || userOrPayload.name,
+      }
       : {};
 
   const urls = ['/api/whatsapp/notify-admin'];
@@ -863,9 +864,9 @@ export async function requestAccountReactivation(identifierOrUser) {
   const body =
     typeof identifierOrUser === 'object' && identifierOrUser
       ? {
-          userId: identifierOrUser.id,
-          identifier: identifierOrUser.email || identifierOrUser.name || identifierOrUser.username
-        }
+        userId: identifierOrUser.id,
+        identifier: identifierOrUser.email || identifierOrUser.name || identifierOrUser.username
+      }
       : { identifier: String(identifierOrUser || '').trim() };
 
   if (!body.userId && !body.identifier) {

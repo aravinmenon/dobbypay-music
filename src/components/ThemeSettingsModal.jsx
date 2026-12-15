@@ -211,6 +211,46 @@ export const THEME_TEMPLATES = [
     defaultMode: 'dark'
   },
   {
+    id: 'obsidian-glass',
+    name: 'Obsidian Frost',
+    description: 'Smoked dark glass + ice highlights',
+    primaryColor: '#818CF8',
+    secondaryColor: '#E0E7FF',
+    gradient: 'linear-gradient(135deg, #0F172A 0%, #312E81 55%, #818CF8 100%)',
+    badge: 'Glass #1',
+    defaultMode: 'dark'
+  },
+  {
+    id: 'aurora-glass',
+    name: 'Aurora Glass',
+    description: 'Northern lights mint-violet frost',
+    primaryColor: '#34D399',
+    secondaryColor: '#A78BFA',
+    gradient: 'linear-gradient(135deg, #064E3B 0%, #10B981 50%, #8B5CF6 100%)',
+    badge: 'Glass #2',
+    defaultMode: 'dark'
+  },
+  {
+    id: 'rose-glass',
+    name: 'Rose Quartz Glass',
+    description: 'Velvet plum glass + rose gold glow',
+    primaryColor: '#FB7185',
+    secondaryColor: '#F472B6',
+    gradient: 'linear-gradient(135deg, #4C0519 0%, #BE185D 55%, #FB7185 100%)',
+    badge: 'Glass #3',
+    defaultMode: 'dark'
+  },
+  {
+    id: 'emerald-glass',
+    name: 'Emerald Mist',
+    description: 'Deep jade glass + mint shimmer',
+    primaryColor: '#10B981',
+    secondaryColor: '#6EE7B7',
+    gradient: 'linear-gradient(135deg, #022C22 0%, #059669 55%, #34D399 100%)',
+    badge: 'Glass #4',
+    defaultMode: 'dark'
+  },
+  {
     id: 'custom',
     name: 'Custom Colors',
     description: 'Pick your own accent colors',
@@ -230,6 +270,8 @@ export default function ThemeSettingsModal() {
     themeTemplate,
     setThemeTemplateAction,
     customTheme,
+    glassMode,
+    toggleGlassMode,
     setCustomThemeAction,
     isAdminRole,
     isSuperAdminRole,
@@ -358,6 +400,21 @@ export default function ThemeSettingsModal() {
                     <Sun size={16} />
                     <span style={{ fontWeight: 700 }}>Light</span>
                     {themeMode === 'light' && <Check size={14} color="var(--spotify-green)" />}
+                  </div>
+                </div>
+              </div>
+              <div
+                className={`theme-mode-card ${glassMode ? 'selected' : ''}`}
+                onClick={() => {
+                  toggleGlassMode();
+                  triggerToast(!glassMode ? '✨ Glassmorphism Frosted UI Enabled' : 'Glassmorphism UI Disabled');
+                }}
+              >
+                <div className="theme-mode-info" style={{ padding: 14 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Sparkles size={16} color={glassMode ? 'var(--spotify-green)' : undefined} />
+                    <span style={{ fontWeight: 700 }}>Glassmorphism</span>
+                    {glassMode && <Check size={14} color="var(--spotify-green)" />}
                   </div>
                 </div>
               </div>

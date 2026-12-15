@@ -333,6 +333,17 @@ export function PlayerProvider({ children }) {
   });
 
   const [showThemeModal, setShowThemeModal] = useState(false);
+  const [glassMode, setGlassMode] = useState(() => {
+    try {
+      return localStorage.getItem('dobbypay_glass_mode') !== 'off';
+    } catch {
+      return true;
+    }
+  });
+
+  const toggleGlassMode = () => {
+    setGlassMode(prev => !prev);
+  };
 
   const applyThemeCssVars = (primary, secondary) => {
     const root = document.documentElement;
@@ -345,6 +356,13 @@ export function PlayerProvider({ children }) {
     root.style.setProperty('--dobby-gradient', `linear-gradient(135deg, ${secondary} 0%, ${primary} 100%)`);
     root.style.setProperty('--border-focus', `${primary}80`);
   };
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-glass', glassMode ? 'on' : 'off');
+    try {
+      localStorage.setItem('dobbypay_glass_mode', glassMode ? 'on' : 'off');
+    } catch {}
+  }, [glassMode]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', themeMode);
@@ -381,14 +399,22 @@ export function PlayerProvider({ children }) {
         );
       }
     };
-    fetchActiveDesign().then(applyRemote).catch(() => {});
-    const onUpdated = (e) => applyRemote(e.detail);
+    const activeUserId = currentUser?.id || currentUser?.userId || null;
+    fetchActiveDesign(activeUserId).then(applyRemote).catch(() => {});
+    const onUpdated = (e) => {
+      const detail = e.detail;
+      if (!detail) return;
+      if (detail.userId && activeUserId && String(detail.userId) !== String(activeUserId)) {
+        return;
+      }
+      applyRemote(detail);
+    };
     window.addEventListener('dobby-design-updated', onUpdated);
     return () => {
       cancelled = true;
       window.removeEventListener('dobby-design-updated', onUpdated);
     };
-  }, []);
+  }, [currentUser?.id, currentUser?.userId]);
 
   const [featureFlags, setFeatureFlags] = useState({
     walletVip: false,
@@ -2723,6 +2749,9 @@ const toggleLosslessMode = () => {
         themeMode,
         themeTemplate,
         customTheme,
+        glassMode,
+        toggleGlassMode,
+        setGlassMode,
         toggleThemeMode,
         setThemeTemplateAction,
         setCustomThemeAction,

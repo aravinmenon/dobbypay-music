@@ -31,6 +31,12 @@ export const ALLOWED_TEMPLATES = [
   'holo-glass',
   'clean-air',
   'discover-dark',
+  'indigo-wave',
+  'teal-holo',
+  'obsidian-glass',
+  'aurora-glass',
+  'rose-glass',
+  'emerald-glass',
   'custom',
 ];
 
@@ -42,6 +48,7 @@ const DEFAULT_STATE = {
     updatedBy: 'system',
     updatedAt: null,
   },
+  userDesigns: {},
   requests: [],
 };
 
@@ -51,6 +58,7 @@ function readState() {
     const parsed = JSON.parse(fs.readFileSync(STATE_PATH, 'utf8'));
     return {
       active: { ...DEFAULT_STATE.active, ...(parsed.active || {}) },
+      userDesigns: parsed.userDesigns && typeof parsed.userDesigns === 'object' ? parsed.userDesigns : {},
       requests: Array.isArray(parsed.requests) ? parsed.requests : [],
     };
   } catch {
@@ -71,8 +79,12 @@ function sanitizeTemplate(templateId) {
   return id;
 }
 
-export function getActiveDesign() {
-  return readState().active;
+export function getActiveDesign(userId = null) {
+  const state = readState();
+  if (userId && state.userDesigns && state.userDesigns[String(userId)]) {
+    return state.userDesigns[String(userId)];
+  }
+  return state.active;
 }
 
 export function getAdminDesignState() {
@@ -117,7 +129,7 @@ export function createDesignRequest({ user, templateId, themeMode = 'dark', cust
   return reqItem;
 }
 
-export function reviewDesignRequest({ requestId, action, actor = 'Admin' }) {
+export function reviewDesignRequest({ requestId, action, scope = 'user', actor = 'Admin' }) {
   const state = readState();
   const idx = state.requests.findIndex((r) => r.id === requestId);
   if (idx === -1) {
@@ -130,19 +142,29 @@ export function reviewDesignRequest({ requestId, action, actor = 'Admin' }) {
   }
 
   reqItem.status = act === 'approve' ? 'approved' : 'rejected';
+  reqItem.scope = scope === 'global' ? 'global' : 'user';
   reqItem.reviewedBy = actor;
   reqItem.reviewedAt = new Date().toISOString();
 
   if (act === 'approve') {
-    state.active = {
+    const appliedDesign = {
       templateId: reqItem.templateId,
       themeMode: reqItem.themeMode || 'dark',
       customColors: reqItem.customColors || state.active.customColors,
       updatedBy: `${actor} (approved ${reqItem.userName})`,
       updatedAt: new Date().toISOString(),
+      scope: reqItem.scope,
+      userId: reqItem.userId || null,
     };
+    if (reqItem.userId) {
+      state.userDesigns = state.userDesigns || {};
+      state.userDesigns[String(reqItem.userId)] = appliedDesign;
+    }
+    if (scope === 'global' || !reqItem.userId) {
+      state.active = appliedDesign;
+    }
   }
 
   writeState(state);
-  return { request: reqItem, active: state.active };
+  return { request: reqItem, active: state.active, userDesign: reqItem.userId ? state.userDesigns?.[String(reqItem.userId)] : null };
 }

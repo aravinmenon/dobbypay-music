@@ -57,13 +57,14 @@ export default function DesignApprovalPanel({ accent = '#FF6B00', triggerToast }
     }
   };
 
-  const handleReview = async (reqItem, action) => {
+  const handleReview = async (reqItem, action, scope = 'user') => {
     setBusyId(reqItem.id);
     try {
-      const res = await reviewDesignRequest(reqItem.id, action);
+      const res = await reviewDesignRequest(reqItem.id, action, scope);
       setActive(res.active);
       if (action === 'approve') {
-        window.dispatchEvent(new CustomEvent('dobby-design-updated', { detail: res.active }));
+        const eventPayload = scope === 'global' ? res.active : (res.userDesign || res.active);
+        window.dispatchEvent(new CustomEvent('dobby-design-updated', { detail: eventPayload }));
       }
       toast(res.message || `Request ${action}d`);
       await load();
@@ -179,20 +180,31 @@ export default function DesignApprovalPanel({ accent = '#FF6B00', triggerToast }
                       {new Date(r.createdAt).toLocaleString()}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     <button
                       type="button"
                       className="staff-btn approve"
                       disabled={busy}
-                      onClick={() => handleReview(r, 'approve')}
+                      onClick={() => handleReview(r, 'approve', 'user')}
+                      title="Approve this UI design only for this user"
                     >
-                      <CheckCircle2 size={14} /> Approve &amp; Apply
+                      <CheckCircle2 size={14} /> Approve (User)
+                    </button>
+                    <button
+                      type="button"
+                      className="staff-btn approve"
+                      disabled={busy}
+                      onClick={() => handleReview(r, 'approve', 'global')}
+                      title="Approve and apply to all users & pages"
+                      style={{ background: 'rgba(139, 92, 246, 0.22)', borderColor: 'rgba(139, 92, 246, 0.5)' }}
+                    >
+                      <Sparkles size={14} /> Apply All
                     </button>
                     <button
                       type="button"
                       className="staff-btn reject"
                       disabled={busy}
-                      onClick={() => handleReview(r, 'reject')}
+                      onClick={() => handleReview(r, 'reject', 'user')}
                     >
                       <Ban size={14} /> Reject
                     </button>

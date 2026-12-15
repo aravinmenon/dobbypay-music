@@ -383,8 +383,9 @@ app.get('/api/video/search', async (req, res) => {
   }
 });
 
-app.get('/api/design/active', (_req, res) => {
-  return res.json({ success: true, active: getActiveDesign() });
+app.get('/api/design/active', (req, res) => {
+  const userId = req.query?.userId || req.auth?.userId || null;
+  return res.json({ success: true, active: getActiveDesign(userId) });
 });
 
 app.post('/api/design/request', requireAuth, (req, res) => {
@@ -455,9 +456,11 @@ app.post('/api/admin/design/apply', requireStaff, (req, res) => {
 app.post('/api/admin/design/requests/:id/review', requireStaff, (req, res) => {
   try {
     const actor = req.auth?.name || req.auth?.email || 'Admin';
+    const scope = req.body?.scope === 'global' ? 'global' : 'user';
     const result = reviewDesignRequest({
       requestId: req.params.id,
       action: req.body?.action,
+      scope,
       actor,
     });
     appendAuditLog({
@@ -465,14 +468,16 @@ app.post('/api/admin/design/requests/:id/review', requireStaff, (req, res) => {
       role: req.auth?.role || 'admin',
       action: `design_${String(req.body?.action || 'review')}`,
       target: result.request?.templateId || req.params.id,
-      details: `User: ${result.request?.userName || 'unknown'}`,
+      details: `User: ${result.request?.userName || 'unknown'} (${scope})`,
     });
     return res.json({
       success: true,
       ...result,
       message:
         req.body?.action === 'approve'
-          ? `Approved & applied ${result.active.templateId} to all pages.`
+          ? scope === 'global'
+            ? `Approved & applied ${result.active.templateId} to all pages.`
+            : `Approved ${result.request?.templateId} for ${result.request?.userName || 'user'}.`
           : 'Design request rejected.',
     });
   } catch (err) {
