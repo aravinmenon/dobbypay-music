@@ -382,40 +382,6 @@ export function PlayerProvider({ children }) {
     }
   }, [themeTemplate, customTheme]);
 
-  // Sync global approved design template across all pages
-  useEffect(() => {
-    let cancelled = false;
-    const applyRemote = (active) => {
-      if (!active?.templateId || cancelled) return;
-      setThemeTemplate(active.templateId);
-      if (active.themeMode === 'light' || active.themeMode === 'dark') {
-        setThemeMode(active.themeMode);
-      }
-      if (active.customColors?.primary) {
-        setCustomTheme(active.customColors);
-        applyThemeCssVars(
-          active.customColors.primary,
-          active.customColors.secondary || active.customColors.primary
-        );
-      }
-    };
-    const activeUserId = currentUser?.id || currentUser?.userId || null;
-    fetchActiveDesign(activeUserId).then(applyRemote).catch(() => {});
-    const onUpdated = (e) => {
-      const detail = e.detail;
-      if (!detail) return;
-      if (detail.userId && activeUserId && String(detail.userId) !== String(activeUserId)) {
-        return;
-      }
-      applyRemote(detail);
-    };
-    window.addEventListener('dobby-design-updated', onUpdated);
-    return () => {
-      cancelled = true;
-      window.removeEventListener('dobby-design-updated', onUpdated);
-    };
-  }, [currentUser?.id, currentUser?.userId]);
-
   const [featureFlags, setFeatureFlags] = useState({
     walletVip: false,
     videosPage: false,
@@ -2157,6 +2123,40 @@ const [isLoggedIn, setIsLoggedIn] = useState(() => Boolean(localStorage.getItem(
 const [showAuthModal, setShowAuthModal] = useState(false);
 
 currentUserRef.current = currentUser;
+
+// Sync user-approved or global approved design template across all pages
+useEffect(() => {
+  let cancelled = false;
+  const applyRemote = (active) => {
+    if (!active?.templateId || cancelled) return;
+    setThemeTemplate(active.templateId);
+    if (active.themeMode === 'light' || active.themeMode === 'dark') {
+      setThemeMode(active.themeMode);
+    }
+    if (active.customColors?.primary) {
+      setCustomTheme(active.customColors);
+      applyThemeCssVars(
+        active.customColors.primary,
+        active.customColors.secondary || active.customColors.primary
+      );
+    }
+  };
+  const activeUserId = currentUser?.id || currentUser?.userId || null;
+  fetchActiveDesign(activeUserId).then(applyRemote).catch(() => {});
+  const onUpdated = (e) => {
+    const detail = e.detail;
+    if (!detail) return;
+    if (detail.userId && activeUserId && String(detail.userId) !== String(activeUserId)) {
+      return;
+    }
+    applyRemote(detail);
+  };
+  window.addEventListener('dobby-design-updated', onUpdated);
+  return () => {
+    cancelled = true;
+    window.removeEventListener('dobby-design-updated', onUpdated);
+  };
+}, [currentUser?.id, currentUser?.userId]);
 
 // Pause / resume listen-time ticking; heartbeat flush every 15s while playing
 useEffect(() => {
