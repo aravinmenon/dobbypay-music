@@ -1960,11 +1960,32 @@ function buildDashboardFromRows(playRows, userMap) {
   }
 
   const topSongs = [...bySong.values()]
-    .sort((a, b) => b.playCount - a.playCount || b.listenSeconds - a.listenSeconds)
+    .sort((a, b) => b.listenSeconds - a.listenSeconds || b.playCount - a.playCount)
     .slice(0, 15);
   const topListeners = [...byUser.values()]
     .sort((a, b) => b.listenSeconds - a.listenSeconds || b.playCount - a.playCount)
     .slice(0, 15);
+
+  const userSongBreakdown = playRows
+    .map((row) => {
+      const uid = Number(row.user_id);
+      const userInfo = userMap.get(uid) || {};
+      return {
+        userId: uid,
+        userName: userInfo.name || row.user_name || `User #${uid}`,
+        userEmail: userInfo.email || row.user_email || '',
+        songId: row.song_id,
+        songTitle: row.song_title || 'Unknown',
+        songArtist: row.song_artist || '',
+        coverUrl: row.cover_url || '',
+        playCount: Number(row.play_count) || 0,
+        listenSeconds: Number(row.listen_seconds) || 0,
+        lastPlayedAt: row.last_played_at || null,
+      };
+    })
+    .filter((item) => item.listenSeconds > 0 || item.playCount > 0)
+    .sort((a, b) => b.listenSeconds - a.listenSeconds || b.playCount - a.playCount)
+    .slice(0, 50);
 
   return {
     success: true,
@@ -1975,7 +1996,8 @@ function buildDashboardFromRows(playRows, userMap) {
       uniqueSongs: bySong.size
     },
     topSongs,
-    topListeners
+    topListeners,
+    userSongBreakdown
   };
 }
 
