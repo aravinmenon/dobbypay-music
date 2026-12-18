@@ -21,7 +21,9 @@ import {
   setSongCoverOverride,
 } from '../services/phoneStorage.js';
 import { CURATED_TRACKS } from '../data/indianMusicData';
-import { registerUser, loginUser, getCurrentUser, logoutUser, updateCurrentUserProfile, apiFetch, fetchActiveDesign, fetchPublicFeatures } from '../services/authService';
+import { registerUser, loginUser, getCurrentUser, logoutUser, updateCurrentUserProfile, apiFetch, fetchActiveDesign, fetchPublicFeatures, getApiBase } from '../services/authService';
+import { syncAndroidWidget } from '../services/androidWidgetBridge';
+import { detectDeviceLocale, loadLocaleBundle, translateKey } from '../i18n';
 import { recordSongPlay } from '../services/listeningAnalytics';
 import { searchSongsFromApi, fetchDirectorHitsFromApi } from '../services/musicApi';
 import { fetchAccountLibrary, saveAccountLibrary } from '../services/librarySync';
@@ -119,7 +121,10 @@ export function PlayerProvider({ children }) {
   const analyserRef = useRef(null);
   const sourceNodeRef = useRef(null);
   const eqFiltersRef = useRef([]);
+  const compressorRef = useRef(null);
   const sleepFadeIntervalRef = useRef(null);
+  const ltEventSourceRef = useRef(null);
+  const ltApplyingRemoteRef = useRef(false);
   /** Listening analytics session for Admin/Super Admin dashboards */
   const playSessionRef = useRef(null);
   const currentUserRef = useRef(null);
@@ -173,6 +178,155 @@ export function PlayerProvider({ children }) {
     }
   });
   const [showAudioControls, setShowAudioControls] = useState(false);
+  const [showAiPlaylist, setShowAiPlaylist] = useState(false);
+  const [showCollabPlaylist, setShowCollabPlaylist] = useState(false);
+  const [showCarMode, setShowCarMode] = useState(false);
+  const [showDownloads, setShowDownloads] = useState(false);
+  const [showWrapped, setShowWrapped] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [showSoundscapes, setShowSoundscapes] = useState(false);
+  const [showHumSearch, setShowHumSearch] = useState(false);
+  const [showSocialModal, setShowSocialModal] = useState(false);
+  const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
+
+  // ─── Multi-Language UI (i18n) ───
+  const [uiLocale, setUiLocale] = useState(() => detectDeviceLocale());
+  const [, setLocaleVersion] = useState(0);
+
+  useEffect(() => {
+    loadLocaleBundle(uiLocale).then(() => setLocaleVersion((v) => v + 1));
+    try { localStorage.setItem('dobbypay_ui_locale', uiLocale); } catch {}
+    document.documentElement.lang = uiLocale;
+    apiFetch('analytics/event', {
+      method: 'POST',
+      body: JSON.stringify({ type: `lang:${uiLocale}` }),
+    }).catch(() => {});
+  }, [uiLocale]);
+
+  const t = (key, fallback = '') => translateKey(uiLocale, key, fallback);
+
+  // ─── Accessibility Settings ───
+  const [reduceMotion, setReduceMotion] = useState(() => {
+    try {
+      const saved = localStorage.getItem('dobbypay_reduce_motion');
+      if (saved !== null) return saved === '1';
+      return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
+    } catch { return false; }
+  });
+  const [highContrast, setHighContrast] = useState(() => {
+    try { return localStorage.getItem('dobbypay_high_contrast') === '1'; } catch { return false; }
+  });
+  const [textScale, setTextScale] = useState(() => {
+    try { return Number(localStorage.getItem('dobbypay_text_scale')) || 100; } catch { return 100; }
+  });
+  const [largeTouchTargets, setLargeTouchTargets] = useState(() => {
+    try { return localStorage.getItem('dobbypay_large_touch') === '1'; } catch { return false; }
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-reduce-motion', reduceMotion ? 'on' : 'off');
+    try { localStorage.setItem('dobbypay_reduce_motion', reduceMotion ? '1' : '0'); } catch {}
+  }, [reduceMotion]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-contrast', highContrast ? 'high' : 'normal');
+    try { localStorage.setItem('dobbypay_high_contrast', highContrast ? '1' : '0'); } catch {}
+  }, [highContrast]);
+
+  useEffect(() => {
+    document.documentElement.style.fontSize = `${textScale}%`;
+    try { localStorage.setItem('dobbypay_text_scale', String(textScale)); } catch {}
+  }, [textScale]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-large-touch', largeTouchTargets ? 'on' : 'off');
+    try { localStorage.setItem('dobbypay_large_touch', largeTouchTargets ? '1' : '0'); } catch {}
+  }, [largeTouchTargets]);
+
+  // Private Listening (exclude plays from Wrapped / stats)
+  const [privateListening, setPrivateListening] = useState(() => {
+    try { return localStorage.getItem('dobbypay_private_listening') === '1'; } catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem('dobbypay_private_listening', privateListening ? '1' : '0'); } catch {}
+  }, [privateListening]);
+
+  // Follow Artists state
+  const [followedArtists, setFollowedArtists] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('dobbypay_followed_artists') || '[]'); } catch { return []; }
+  });
+
+  const toggleFollowArtistAction = async (artist) => {
+    const name = String(artist?.name || artist || '').trim();
+    if (!name) return;
+    try {
+      const res = await apiFetch('follow', {
+        method: 'POST',
+        body: JSON.stringify({ userId: currentUserRef.current?.id || 'guest', artist }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && Array.isArray(data?.following)) {
+        setFollowedArtists(data.following);
+        try { localStorage.setItem('dobbypay_followed_artists', JSON.stringify(data.following)); } catch {}
+        triggerToast(data.isFollowing ? `⭐ Following ${name}` : `Unfollowed ${name}`);
+        return;
+      }
+    } catch (_) {}
+    // Local fallback
+    setFollowedArtists((prev) => {
+      const exists = prev.some((a) => a.name.toLowerCase() === name.toLowerCase());
+      const next = exists
+        ? prev.filter((a) => a.name.toLowerCase() !== name.toLowerCase())
+        : [{ name, type: artist?.type || 'artist', coverUrl: artist?.coverUrl || '' }, ...prev];
+      try { localStorage.setItem('dobbypay_followed_artists', JSON.stringify(next)); } catch {}
+      triggerToast(exists ? `Unfollowed ${name}` : `⭐ Following ${name}`);
+      return next;
+    });
+  };
+
+  // ─── Playback Speed, Skip-Silence & Smart Volume (per-user persisted) ───
+  const [playbackRate, setPlaybackRate] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem('dobbypay_playback_rate'));
+      return Number.isFinite(saved) && saved >= 0.5 && saved <= 2.0 ? saved : 1.0;
+    } catch { return 1.0; }
+  });
+  const [skipSilence, setSkipSilence] = useState(() => {
+    try { return localStorage.getItem('dobbypay_skip_silence') === '1'; } catch { return false; }
+  });
+  const [smartVolume, setSmartVolume] = useState(() => {
+    try { return localStorage.getItem('dobbypay_smart_volume') === '1'; } catch { return false; }
+  });
+  const skipSilenceRef = useRef(skipSilence);
+  useEffect(() => { skipSilenceRef.current = skipSilence; }, [skipSilence]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (audio) {
+      audio.playbackRate = playbackRate;
+      if ('preservesPitch' in audio) audio.preservesPitch = true;
+      if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = true;
+    }
+    try { localStorage.setItem('dobbypay_playback_rate', String(playbackRate)); } catch {}
+  }, [playbackRate]);
+
+  useEffect(() => {
+    try { localStorage.setItem('dobbypay_skip_silence', skipSilence ? '1' : '0'); } catch {}
+  }, [skipSilence]);
+
+  useEffect(() => {
+    try { localStorage.setItem('dobbypay_smart_volume', smartVolume ? '1' : '0'); } catch {}
+    if (compressorRef.current) {
+      compressorRef.current.threshold.value = smartVolume ? -18 : 0;
+      compressorRef.current.ratio.value = smartVolume ? 6 : 1;
+    }
+  }, [smartVolume]);
+
+  // ─── Listen Together (Shared Sessions) State ───
+  const [listenSession, setListenSession] = useState(null);
+  const [showListenTogether, setShowListenTogether] = useState(false);
+  const listenSessionRef = useRef(null);
+  useEffect(() => { listenSessionRef.current = listenSession; }, [listenSession]);
   const [isBuffering, setIsBuffering] = useState(false);
   const [playbackError, setPlaybackError] = useState(null);
   const [languageSwitchBusy, setLanguageSwitchBusy] = useState(false);
@@ -518,9 +672,17 @@ export function PlayerProvider({ children }) {
         prevNode.connect(f);
         prevNode = f;
       });
-      prevNode.connect(analyser);
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.value = smartVolume ? -18 : 0;
+      compressor.knee.value = 24;
+      compressor.ratio.value = smartVolume ? 6 : 1;
+      compressor.attack.value = 0.005;
+      compressor.release.value = 0.25;
+      prevNode.connect(compressor);
+      compressor.connect(analyser);
       analyser.connect(ctx.destination);
 
+      compressorRef.current = compressor;
       eqFiltersRef.current = filters;
       audioCtxRef.current = ctx;
       analyserRef.current = analyser;
@@ -647,11 +809,163 @@ export function PlayerProvider({ children }) {
   useEffect(() => {
     return () => {
       if (sleepFadeIntervalRef.current) clearInterval(sleepFadeIntervalRef.current);
+      if (ltEventSourceRef.current) {
+        try { ltEventSourceRef.current.close(); } catch {}
+      }
       if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
         audioCtxRef.current.close().catch(() => {});
       }
     };
   }, []);
+
+  // ─── Listen Together Real-Time SSE + Drift Correction ───
+  const applyRemoteSessionSync = (sessionData) => {
+    if (!sessionData) return;
+    setListenSession(sessionData);
+    const pb = sessionData.playback;
+    if (!pb || !pb.track) return;
+
+    const myId = String(currentUserRef.current?.id || currentUserRef.current?.userId || '');
+    if (sessionData.actorId && myId && String(sessionData.actorId) === myId) {
+      return;
+    }
+
+    ltApplyingRemoteRef.current = true;
+    try {
+      const audio = audioRef.current;
+      const curTitle = String(currentTrackRef.current?.title || '').toLowerCase().trim();
+      const nextTitle = String(pb.track.title || '').toLowerCase().trim();
+      if (nextTitle && curTitle !== nextTitle && typeof playTrackRef.current === 'function') {
+        playTrackRef.current(pb.track);
+      }
+
+      const elapsedSinceUpdate = pb.isPlaying ? Math.max(0, (Date.now() - (pb.updatedAt || Date.now())) / 1000) : 0;
+      const expectedPos = Math.max(0, (Number(pb.position) || 0) + elapsedSinceUpdate);
+      if (Math.abs((audio.currentTime || 0) - expectedPos) > 1.5) {
+        audio.currentTime = expectedPos;
+        setCurrentTime(expectedPos);
+      }
+
+      if (pb.isPlaying && audio.paused) {
+        audio.play().catch(() => {});
+      } else if (!pb.isPlaying && !audio.paused) {
+        audio.pause();
+      }
+    } finally {
+      setTimeout(() => { ltApplyingRemoteRef.current = false; }, 350);
+    }
+  };
+
+  const subscribeToListenTogetherStream = (code) => {
+    if (ltEventSourceRef.current) {
+      try { ltEventSourceRef.current.close(); } catch {}
+    }
+    const base = getApiBase().replace(/\/+$/, '');
+    const streamUrl = base.endsWith('.php')
+      ? `/api/listen-together/${encodeURIComponent(code)}/stream`
+      : `${base}/listen-together/${encodeURIComponent(code)}/stream`;
+    const es = new EventSource(streamUrl);
+    es.addEventListener('state', (ev) => {
+      try { setListenSession(JSON.parse(ev.data)); } catch {}
+    });
+    es.addEventListener('sync', (ev) => {
+      try { applyRemoteSessionSync(JSON.parse(ev.data)); } catch {}
+    });
+    es.addEventListener('ended', () => {
+      setListenSession(null);
+      es.close();
+      triggerToast('👋 Listen Together session ended');
+    });
+    ltEventSourceRef.current = es;
+  };
+
+  const createListenTogetherSession = async () => {
+    const user = currentUserRef.current || { id: `guest_${Date.now()}`, name: 'Host' };
+    const res = await apiFetch('listen-together/create', {
+      method: 'POST',
+      body: JSON.stringify({
+        user,
+        track: currentTrackRef.current,
+        position: audioRef.current?.currentTime || 0,
+        isPlaying: !audioRef.current?.paused,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.session) throw new Error(data.error || 'Failed to create session');
+    setListenSession(data.session);
+    subscribeToListenTogetherStream(data.session.code);
+    triggerToast(`🎧 Session started: ${data.session.code}`);
+    return data.session;
+  };
+
+  const joinListenTogetherSession = async (code) => {
+    const clean = String(code || '').trim().toUpperCase();
+    if (!clean) throw new Error('Enter a 6-character session code');
+    const user = currentUserRef.current || { id: `guest_${Date.now()}`, name: 'Listener' };
+    const res = await apiFetch(`listen-together/${encodeURIComponent(clean)}/join`, {
+      method: 'POST',
+      body: JSON.stringify({ user }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.session) throw new Error(data.error || 'Session not found');
+    setListenSession(data.session);
+    subscribeToListenTogetherStream(clean);
+    applyRemoteSessionSync(data.session);
+    triggerToast(`🎧 Joined session ${clean}`);
+    return data.session;
+  };
+
+  const syncListenTogetherAction = async ({ track, isPlaying: playingState, position }) => {
+    const s = listenSessionRef.current;
+    if (!s || ltApplyingRemoteRef.current) return;
+    const myId = String(currentUserRef.current?.id || currentUserRef.current?.userId || '');
+    if (!s.allowAllControl && s.hostId !== myId) return;
+    try {
+      await apiFetch(`listen-together/${encodeURIComponent(s.code)}/sync`, {
+        method: 'POST',
+        body: JSON.stringify({
+          user: currentUserRef.current,
+          track,
+          isPlaying: playingState,
+          position,
+        }),
+      });
+    } catch (_) {}
+  };
+
+  const toggleListenTogetherControl = async (allowAllControl) => {
+    const s = listenSessionRef.current;
+    if (!s) return;
+    const res = await apiFetch(`listen-together/${encodeURIComponent(s.code)}/settings`, {
+      method: 'POST',
+      body: JSON.stringify({ user: currentUserRef.current, allowAllControl }),
+    });
+    const data = await res.json();
+    if (res.ok && data.session) setListenSession(data.session);
+  };
+
+  const leaveListenTogetherSession = async ({ endAll = false } = {}) => {
+    const s = listenSessionRef.current;
+    if (ltEventSourceRef.current) {
+      try { ltEventSourceRef.current.close(); } catch {}
+      ltEventSourceRef.current = null;
+    }
+    setListenSession(null);
+    if (!s) return;
+    try {
+      await apiFetch(`listen-together/${encodeURIComponent(s.code)}/leave`, {
+        method: 'POST',
+        body: JSON.stringify({ user: currentUserRef.current, endAll }),
+      });
+    } catch (_) {}
+  };
+
+  const recordDailyMixPlay = () => {
+    apiFetch('analytics/event', {
+      method: 'POST',
+      body: JSON.stringify({ type: 'daily_mix_play' }),
+    }).catch(() => {});
+  };
 
   // ─── MediaSession & Screen-Off / Background Next Track Automation ───
   const preloadedMapRef = useRef(new Set());
@@ -814,6 +1128,20 @@ export function PlayerProvider({ children }) {
           audio.volume = volumeRef.current * Math.max(0.08, remaining / cf);
         }
       }
+
+      // Optional Skip-Silence (trim trailing silence in last 3s when analyser is active)
+      if (skipSilenceRef.current && analyserRef.current && audio.duration && audio.currentTime > audio.duration - 3 && audio.currentTime < audio.duration - 0.3) {
+        const buf = new Uint8Array(analyserRef.current.frequencyBinCount);
+        analyserRef.current.getByteTimeDomainData(buf);
+        let peak = 0;
+        for (let i = 0; i < buf.length; i++) {
+          const v = Math.abs(buf[i] - 128);
+          if (v > peak) peak = v;
+        }
+        if (peak < 2) {
+          audio.currentTime = audio.duration;
+        }
+      }
     };
 
     const handleWaiting = () => {
@@ -831,7 +1159,21 @@ export function PlayerProvider({ children }) {
         navigator.mediaSession.playbackState = 'playing';
       }
       const playingTrack = currentTrackRef.current;
-      if (playingTrack) notifyAndroidPlayback(playingTrack.title, playingTrack.artist || playingTrack.director, true);
+      if (playingTrack) {
+        notifyAndroidPlayback(playingTrack.title, playingTrack.artist || playingTrack.director, true);
+        syncAndroidWidget({ track: playingTrack, isPlaying: true, isLiked: likedTrackIds.includes(playingTrack.id), onLike: toggleLike });
+        try {
+          if (localStorage.getItem('sona_private_listening') !== 'true') {
+            const u = JSON.parse(localStorage.getItem('dobby_user') || 'null');
+            if (u?.id || u?.email) {
+              apiFetch('social/now-playing', {
+                method: 'POST',
+                body: JSON.stringify({ user: u, track: playingTrack }),
+              }).catch(() => {});
+            }
+          }
+        } catch (_) {}
+      }
     };
 
     const handlePause = () => {
@@ -1271,6 +1613,7 @@ export function PlayerProvider({ children }) {
       audio.pause();
       setIsPlaying(false);
       updateMediaSession(currentTrackRef.current, false);
+      syncListenTogetherAction({ track: currentTrackRef.current, isPlaying: false, position: audio.currentTime || 0 });
     } else {
       if (previewEnded) {
         audio.currentTime = 0;
@@ -1283,6 +1626,7 @@ export function PlayerProvider({ children }) {
       audio.play().then(() => {
         setIsPlaying(true);
         setPlaybackError(null);
+        syncListenTogetherAction({ track: currentTrackRef.current, isPlaying: true, position: audio.currentTime || 0 });
       }).catch(err => {
         console.warn("Audio play failed:", err);
         setIsPlaying(false);
@@ -1901,6 +2245,14 @@ export function PlayerProvider({ children }) {
     }
   };
 
+  const addToQueue = (track) => {
+    if (!track) return;
+    const next = [...(queueRef.current || []), track];
+    setQueue(next);
+    queueRef.current = next;
+    triggerToast(`Added "${track.title}" to queue`);
+  };
+
   const removeFromQueue = (index) => {
     const current = queueRef.current || [];
     if (index < 0 || index >= current.length) return;
@@ -2001,12 +2353,13 @@ export function PlayerProvider({ children }) {
   };
 
   const seekTo = (seconds) => {
-  const target = Math.max(0, Math.min(seconds, duration || audioRef.current.duration || 0));
-  if (audioRef.current) {
-    audioRef.current.currentTime = target;
-  }
-  setCurrentTime(target);
-};
+    const target = Math.max(0, Math.min(seconds, duration || audioRef.current.duration || 0));
+    if (audioRef.current) {
+      audioRef.current.currentTime = target;
+    }
+    setCurrentTime(target);
+    syncListenTogetherAction({ track: currentTrackRef.current, isPlaying: !audioRef.current?.paused, position: target });
+  };
 
   /**
    * Swap the playing song to another language version (same title via Saavn/catalog search).
@@ -2838,6 +3191,48 @@ const toggleLosslessMode = () => {
     };
   }, []);
 
+  // Global keyboard shortcuts (Space, Left/Right, N, P, M, L, ?)
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target?.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) {
+        return;
+      }
+      if (e.key === '?' || (e.shiftKey && e.key === '/')) {
+        e.preventDefault();
+        setShowShortcutsHelp((prev) => !prev);
+        return;
+      }
+      if (e.code === 'Space') {
+        e.preventDefault();
+        togglePlay();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        seekBy(10);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        seekBy(-10);
+      } else if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault();
+        playNext();
+      } else if (e.key === 'p' || e.key === 'P') {
+        e.preventDefault();
+        playPrev();
+      } else if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        toggleMute();
+      } else if (e.key === 'l' || e.key === 'L') {
+        if (currentTrackRef.current?.id) {
+          e.preventDefault();
+          toggleLike(currentTrackRef.current.id, currentTrackRef.current);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
     <PlayerContext.Provider
       value={{
@@ -2858,6 +3253,7 @@ const toggleLosslessMode = () => {
         queueIndex,
         showQueue,
         setShowQueue,
+        addToQueue,
         removeFromQueue,
         moveQueueItem,
         playQueueIndex,
@@ -2904,6 +3300,56 @@ const toggleLosslessMode = () => {
         resetEq,
         showAudioControls,
         setShowAudioControls,
+        showAiPlaylist,
+        setShowAiPlaylist,
+        showCollabPlaylist,
+        setShowCollabPlaylist,
+        showCarMode,
+        setShowCarMode,
+        showDownloads,
+        setShowDownloads,
+        showWrapped,
+        setShowWrapped,
+        showNotifications,
+        setShowNotifications,
+        showSoundscapes,
+        setShowSoundscapes,
+        showHumSearch,
+        setShowHumSearch,
+        showSocialModal,
+        setShowSocialModal,
+        showShortcutsHelp,
+        setShowShortcutsHelp,
+        uiLocale,
+        setUiLocale,
+        t,
+        reduceMotion,
+        setReduceMotion,
+        highContrast,
+        setHighContrast,
+        textScale,
+        setTextScale,
+        largeTouchTargets,
+        setLargeTouchTargets,
+        privateListening,
+        setPrivateListening,
+        followedArtists,
+        toggleFollowArtistAction,
+        playbackRate,
+        setPlaybackRate,
+        skipSilence,
+        setSkipSilence,
+        smartVolume,
+        setSmartVolume,
+        listenSession,
+        showListenTogether,
+        setShowListenTogether,
+        createListenTogetherSession,
+        joinListenTogetherSession,
+        toggleListenTogetherControl,
+        leaveListenTogetherSession,
+        syncListenTogetherAction,
+        recordDailyMixPlay,
         playTrack,
         playAllSongs,
         togglePlay,

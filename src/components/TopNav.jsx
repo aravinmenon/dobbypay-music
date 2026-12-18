@@ -1,6 +1,6 @@
 import React from 'react';
 import { usePlayer } from '../context/PlayerContext';
-import { ChevronLeft, ChevronRight, Search, User, Zap, Sparkles, Menu, LogOut, ShieldCheck, Shield, Sun, Moon, Palette, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, User, Zap, Sparkles, Menu, LogOut, ShieldCheck, Shield, Sun, Moon, Palette, X, Mic, Bell } from 'lucide-react';
 
 export default function TopNav() {
   const {
@@ -26,7 +26,9 @@ export default function TopNav() {
     setShowAdminPanel,
     themeMode,
     toggleThemeMode,
-    setShowThemeModal
+    setShowThemeModal,
+    setShowHumSearch,
+    setShowNotifications,
   } = usePlayer();
 
   const isNativeMobileView = ['home', 'search', 'library', 'liked', 'playlist', 'settings', 'history', 'directors'].includes(activeView);
@@ -115,7 +117,37 @@ export default function TopNav() {
               <X size={15} />
             </button>
           )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowHumSearch(true);
+            }}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: 'var(--spotify-green)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              padding: 4,
+            }}
+            title="Hum or Sing to Search"
+            aria-label="Hum or Sing to Search"
+          >
+            <Mic size={16} />
+          </button>
         </div>
+        <button
+          type="button"
+          className="create-pl-btn"
+          onClick={() => setShowNotifications(true)}
+          title="Release Alerts"
+          aria-label="Release Alerts"
+          style={{ background: 'rgba(0,0,0,0.5)' }}
+        >
+          <Bell size={18} />
+        </button>
       </div>
 
       <div className="topbar-right" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  RefreshCw, Clock, Music2, Users, Headphones, BarChart3, PieChart as PieChartIcon
+  RefreshCw, Clock, Music2, Users, Headphones, BarChart3, PieChart as PieChartIcon, Mic2, Radio, Disc3, Sparkles, Share2, Download, Car, Waves, Bell, Mic
 } from 'lucide-react';
 import { fetchListeningDashboard, formatListenDuration } from '../services/listeningAnalytics';
 
@@ -196,6 +196,21 @@ export default function ListeningDashboard({ accent = '#FF6B00' }) {
   const [topSongs, setTopSongs] = useState([]);
   const [topListeners, setTopListeners] = useState([]);
   const [userSongBreakdown, setUserSongBreakdown] = useState([]);
+  const [featureAnalytics, setFeatureAnalytics] = useState({
+    lyricsViews: 0,
+    listenTogetherSessions: 0,
+    dailyMixPlays: 0,
+    aiPlaylistsCreated: 0,
+    sharedPlaylists: 0,
+    downloadsCount: 0,
+    carModeSessions: 0,
+    wrappedShares: 0,
+    followCount: 0,
+    notificationsOpened: 0,
+    soundscapePlays: 0,
+    humSearchAttempts: 0,
+    humSearchSuccesses: 0,
+  });
   const [pieMode, setPieMode] = useState('songs'); // 'songs' | 'users' | 'pairs'
   const [selectedUserFilter, setSelectedUserFilter] = useState('all');
 
@@ -207,6 +222,7 @@ export default function ListeningDashboard({ accent = '#FF6B00' }) {
       setTopSongs(data.topSongs || []);
       setTopListeners(data.topListeners || []);
       setUserSongBreakdown(data.userSongBreakdown || []);
+      if (data.featureAnalytics) setFeatureAnalytics(data.featureAnalytics);
     } catch (_) {
       setTopSongs([]);
       setTopListeners([]);
@@ -310,6 +326,122 @@ export default function ListeningDashboard({ accent = '#FF6B00' }) {
           <div>
             <strong>{summary.uniqueSongs}</strong>
             <span>Unique songs</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <Mic2 size={18} color="#ec4899" />
+          <div>
+            <strong>{featureAnalytics.lyricsViews || 0}</strong>
+            <span>Lyrics views</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <Radio size={18} color="#8b5cf6" />
+          <div>
+            <strong>{featureAnalytics.listenTogetherSessions || 0}</strong>
+            <span>Listen Together</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <Disc3 size={18} color="#10b981" />
+          <div>
+            <strong>{featureAnalytics.dailyMixPlays || 0}</strong>
+            <span>Daily Mix plays</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <Sparkles size={18} color="#f59e0b" />
+          <div>
+            <strong>{featureAnalytics.aiPlaylistsCreated || 0}</strong>
+            <span>AI playlists</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <Share2 size={18} color="#38bdf8" />
+          <div>
+            <strong>{featureAnalytics.sharedPlaylists || 0}</strong>
+            <span>Shared playlists</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <Radio size={18} color="#06b6d4" />
+          <div>
+            <strong>{featureAnalytics.podcastPlays || 0}</strong>
+            <span>Podcast plays</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <Users size={18} color="#a855f7" />
+          <div>
+            <strong>{featureAnalytics.friendConnections || 0}</strong>
+            <span>Friend connections</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <Sparkles size={18} color="#14b8a6" />
+          <div>
+            <strong>{Object.keys(featureAnalytics.languageDistribution || {}).length}</strong>
+            <span>App locales active</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <BarChart3 size={18} color="#f43f5e" />
+          <div>
+            <strong>{Object.values(featureAnalytics.accessibilityUsage || {}).reduce((a, b) => a + (Number(b) || 0), 0)}</strong>
+            <span>A11y toggles used</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <Download size={18} color="#22c55e" />
+          <div>
+            <strong>{featureAnalytics.downloadsCount || 0}</strong>
+            <span>Downloads</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <Car size={18} color="#fb7185" />
+          <div>
+            <strong>{featureAnalytics.carModeSessions || 0}</strong>
+            <span>Car Mode</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <Share2 size={18} color="#a855f7" />
+          <div>
+            <strong>{featureAnalytics.wrappedShares || 0}</strong>
+            <span>Wrapped shares</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <Users size={18} color="#22c55e" />
+          <div>
+            <strong>{featureAnalytics.followCount || 0}</strong>
+            <span>Follows</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <Bell size={18} color="#eab308" />
+          <div>
+            <strong>{featureAnalytics.notificationsOpened || 0}</strong>
+            <span>Alerts opened</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <Waves size={18} color="#38bdf8" />
+          <div>
+            <strong>{featureAnalytics.soundscapePlays || 0}</strong>
+            <span>Soundscapes</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <Mic size={18} color="#f43f5e" />
+          <div>
+            <strong>
+              {featureAnalytics.humSearchAttempts > 0
+                ? `${Math.round(((featureAnalytics.humSearchSuccesses || 0) / featureAnalytics.humSearchAttempts) * 100)}%`
+                : '0%'}
+            </strong>
+            <span>Hum match rate</span>
           </div>
         </div>
       </div>

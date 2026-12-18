@@ -40,6 +40,8 @@ export default function MusicDirectorsView() {
     setActiveView,
     toggleSidebar,
     currentUser,
+    followedArtists,
+    toggleFollowArtistAction,
   } = usePlayer();
 
   const avatarLetter = (currentUser?.name || currentUser?.username || 'A').charAt(0).toUpperCase();
@@ -264,14 +266,23 @@ export default function MusicDirectorsView() {
                   : `${filteredSongs.length} song${filteredSongs.length === 1 ? '' : 's'} · Page ${currentPage}/${totalPages}`}
             </p>
             {filteredSongs.length > 0 && (
-              <button
-                type="button"
-                className="sp-play-all-btn sp-play-all-btn--sm"
-                onClick={() => playTrack(filteredSongs[0], filteredSongs)}
-              >
-                <Play size={16} fill="#000" color="#000" />
-                Play all songs
-              </button>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  className="sp-play-all-btn sp-play-all-btn--sm"
+                  onClick={() => playTrack(filteredSongs[0], filteredSongs)}
+                >
+                  <Play size={16} fill="#000" color="#000" />
+                  Play all songs
+                </button>
+                <button
+                  type="button"
+                  className={`sp-chip ${(followedArtists || []).some((a) => a.name.toLowerCase() === activeDirector.name.toLowerCase()) ? 'active' : ''}`}
+                  onClick={() => toggleFollowArtistAction({ name: activeDirector.name, type: 'director', coverUrl: activeDirector.coverUrl })}
+                >
+                  {(followedArtists || []).some((a) => a.name.toLowerCase() === activeDirector.name.toLowerCase()) ? 'Following' : '+ Follow'}
+                </button>
+              </div>
             )}
           </div>
         </div>

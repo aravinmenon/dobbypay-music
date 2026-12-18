@@ -2,10 +2,12 @@ import React, { useState, useRef, useEffect } from 'react';
 import { usePlayer } from '../context/PlayerContext';
 import { getSongCoverUrl } from '../services/phoneStorage';
 import { getConnectedBluetoothDeviceName } from '../services/bluetoothAudio';
+import { resolveTrackLyrics, trackLyricsViewEvent } from '../services/lyricsService';
+import { shareTrackOrPlaylist } from '../services/shareCard';
 import {
   ChevronDown, MoreVertical, Play, Pause, SkipBack, SkipForward,
   Shuffle, Repeat, Headphones, Share2, ListMusic,
-  RotateCcw, RotateCw, Heart, Plus, Check, Layers, Film, Sliders
+  RotateCcw, RotateCw, Heart, Plus, Check, Layers, Film, Sliders, Mic2, Maximize2, Users
 } from 'lucide-react';
 function formatTime(secs) {
   if (isNaN(secs) || secs === null) return "0:00";
@@ -49,6 +51,8 @@ export default function NowPlayingModal() {
     setShowAudioControls,
     eqEnabled,
     sleepTimerMode,
+    listenSession,
+    setShowListenTogether,
     triggerToast,
     openMusicVideo,
     videoLoading,
@@ -57,8 +61,29 @@ export default function NowPlayingModal() {
   const [timerActive, setTimerActive] = useState(false);
   const [doubleTapFeedback, setDoubleTapFeedback] = useState(null); // { side: 'left' | 'right', text: '+10s' | '-10s' }
   const [bluetoothDeviceName, setBluetoothDeviceName] = useState('');
+  const [showInlineLyrics, setShowInlineLyrics] = useState(false);
+  const [inlineLyrics, setInlineLyrics] = useState([]);
+  const [inlineLyricsLoading, setInlineLyricsLoading] = useState(false);
   const lastTapRef = useRef({ time: 0, x: 0 });
   const singleTapTimerRef = useRef(null);
+
+  useEffect(() => {
+    if (!showNowPlaying || !showInlineLyrics || !currentTrack) return undefined;
+    let cancelled = false;
+    setInlineLyricsLoading(true);
+    trackLyricsViewEvent();
+    resolveTrackLyrics(currentTrack)
+      .then((res) => {
+        if (!cancelled) setInlineLyrics(res.lines || []);
+      })
+      .catch(() => {
+        if (!cancelled) setInlineLyrics([]);
+      })
+      .finally(() => {
+        if (!cancelled) setInlineLyricsLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [showNowPlaying, showInlineLyrics, currentTrack?.id, currentTrack?.title]);
 
   useEffect(() => {
     if (!showNowPlaying) return undefined;
@@ -74,14 +99,14 @@ export default function NowPlayingModal() {
     const onDeviceChange = () => { refresh(); };
     try {
       navigator.mediaDevices?.addEventListener?.('devicechange', onDeviceChange);
-    } catch (_) {}
+    } catch (_) { }
 
     return () => {
       cancelled = true;
       clearInterval(id);
       try {
         navigator.mediaDevices?.removeEventListener?.('devicechange', onDeviceChange);
-      } catch (_) {}
+      } catch (_) { }
     };
   }, [showNowPlaying]);
 
@@ -177,64 +202,124 @@ export default function NowPlayingModal() {
         </button>
       </div>
 
-      {/* ─── Center: Album art ─── */}
-      <div
-        className={`spotify-np-artwork-container ${isPlaying ? 'is-canvas-pulse' : ''}`}
-        onClick={handleArtworkInteraction}
-        title="Double-tap right for +10s, left for -10s"
-        style={{
-          cursor: 'pointer',
-          position: 'relative',
-          userSelect: 'none',
-          borderRadius: 14,
-          overflow: 'hidden',
-          flexShrink: 0,
-          width: 'min(85vw, 360px)',
-          height: 'min(85vw, 360px)',
-          maxHeight: '44vh',
-          margin: '10px auto 24px auto',
-          boxShadow: '0 16px 48px rgba(0,0,0,0.75)',
-          background: '#000',
-        }}
-      >
-        <img
-          src={coverSrc}
-          alt={currentTrack.title}
-          className="spotify-np-artwork-img"
-          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', borderRadius: 14 }}
-        />
-
-        {/* Double-Tap 10s Animated Visual Feedback Overlay */}
-        {doubleTapFeedback && (
-          <div className={`spotify-double-tap-ripple-overlay ${doubleTapFeedback.side}`}>
-            <div className="spotify-dt-bubble">
-              {doubleTapFeedback.side === 'right' && (
-                <>
-                  <RotateCw size={44} color="#ffffff" className="spotify-dt-icon" />
-                  <span className="spotify-dt-text">+10 sec</span>
-                </>
-              )}
-              {doubleTapFeedback.side === 'left' && (
-                <>
-                  <RotateCcw size={44} color="#ffffff" className="spotify-dt-icon" />
-                  <span className="spotify-dt-text">-10 sec</span>
-                </>
-              )}
-              {doubleTapFeedback.side === 'center' && (
-                <>
-                  {isPlaying ? <Pause size={44} color="#ffffff" /> : <Play size={44} color="#ffffff" />}
-                  <span className="spotify-dt-text">{doubleTapFeedback.text}</span>
-                </>
-              )}
-            </div>
+      {/* ─── Center: Album art or Inline Synced Lyrics Panel ─── */}
+      {showInlineLyrics ? (
+        <div
+          style={{
+            flexShrink: 0,
+            width: 'min(90vw, 400px)',
+            height: 'min(85vw, 360px)',
+            maxHeight: '44vh',
+            margin: '10px auto 24px auto',
+            borderRadius: 16,
+            background: 'rgba(0,0,0,0.45)',
+            backdropFilter: 'blur(16px)',
+            border: '1px solid rgba(255,255,255,0.14)',
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+            <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Mic2 size={14} color="#1db954" /> Synced Lyrics
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowLyrics(true)}
+              title="Open Full-Screen Karaoke Lyrics"
+              style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: 999, padding: '4px 10px', color: '#fff', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}
+            >
+              <Maximize2 size={12} /> Full Screen
+            </button>
           </div>
-        )}
-
-        <div className="spotify-double-tap-hints">
-          <span className="dt-hint-left">⏪ Double-tap -10s</span>
-          <span className="dt-hint-right">Double-tap +10s ⏩</span>
+          <div style={{ flex: 1, overflowY: 'auto', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {inlineLyricsLoading ? (
+              <div style={{ textAlign: 'center', color: '#a1a1aa', paddingTop: 40, fontSize: '0.85rem' }}>Loading lyrics…</div>
+            ) : inlineLyrics.length === 0 ? (
+              <div style={{ textAlign: 'center', color: '#a1a1aa', paddingTop: 40, fontSize: '0.85rem' }}>Lyrics unavailable for this song.</div>
+            ) : (
+              inlineLyrics.map((line, idx) => {
+                const nextT = inlineLyrics[idx + 1]?.time ?? Number.POSITIVE_INFINITY;
+                const active = currentTime >= line.time && currentTime < nextT;
+                return (
+                  <div
+                    key={idx}
+                    onClick={() => seekTo(line.time)}
+                    style={{
+                      cursor: 'pointer',
+                      fontSize: active ? '1.05rem' : '0.88rem',
+                      fontWeight: active ? 800 : 500,
+                      color: active ? '#1db954' : 'rgba(255,255,255,0.65)',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    {line.text}
+                  </div>
+                );
+              })
+            )}
+          </div>
         </div>
-      </div>
+      ) : (
+        <div
+          className={`spotify-np-artwork-container ${isPlaying ? 'is-canvas-pulse' : ''}`}
+          onClick={handleArtworkInteraction}
+          title="Double-tap right for +10s, left for -10s"
+          style={{
+            cursor: 'pointer',
+            position: 'relative',
+            userSelect: 'none',
+            borderRadius: 14,
+            overflow: 'hidden',
+            flexShrink: 0,
+            width: 'min(85vw, 360px)',
+            height: 'min(85vw, 360px)',
+            maxHeight: '44vh',
+            margin: '10px auto 24px auto',
+            boxShadow: '0 16px 48px rgba(0,0,0,0.75)',
+            background: '#000',
+          }}
+        >
+          <img
+            src={coverSrc}
+            alt={currentTrack.title}
+            className="spotify-np-artwork-img"
+            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', borderRadius: 14 }}
+          />
+
+          {/* Double-Tap 10s Animated Visual Feedback Overlay */}
+          {doubleTapFeedback && (
+            <div className={`spotify-double-tap-ripple-overlay ${doubleTapFeedback.side}`}>
+              <div className="spotify-dt-bubble">
+                {doubleTapFeedback.side === 'right' && (
+                  <>
+                    <RotateCw size={44} color="#ffffff" className="spotify-dt-icon" />
+                    <span className="spotify-dt-text">+10 sec</span>
+                  </>
+                )}
+                {doubleTapFeedback.side === 'left' && (
+                  <>
+                    <RotateCcw size={44} color="#ffffff" className="spotify-dt-icon" />
+                    <span className="spotify-dt-text">-10 sec</span>
+                  </>
+                )}
+                {doubleTapFeedback.side === 'center' && (
+                  <>
+                    {isPlaying ? <Pause size={44} color="#ffffff" /> : <Play size={44} color="#ffffff" />}
+                    <span className="spotify-dt-text">{doubleTapFeedback.text}</span>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="spotify-double-tap-hints">
+            <span className="dt-hint-left">⏪ Double-tap -10s</span>
+            <span className="dt-hint-right">Double-tap +10s ⏩</span>
+          </div>
+        </div>
+      )}
 
       {/* ─── Track Info & Like / Save Button ─── */}
       <div className="spotify-np-track-row" style={{ alignItems: 'center', marginBottom: 12 }}>
@@ -459,8 +544,35 @@ export default function NowPlayingModal() {
             <Layers size={15} color="var(--dobby-orange)" />
             <span>Float Over Apps</span>
           </button>
-          <button className="spotify-np-footer-btn" title="Share song">
+          <button
+            className="spotify-np-footer-btn"
+            title="Share song card"
+            onClick={async () => {
+              await shareTrackOrPlaylist({
+                title: currentTrack.title,
+                subtitle: currentTrack.artist || currentTrack.director || 'DobbyPay Music',
+                nowPlaying: currentTrack.album || '',
+                coverUrl: coverSrc,
+                accent: currentTrack.color || '#FF6B00',
+              });
+              triggerToast('🖼️ Share card ready!');
+            }}
+          >
             <Share2 size={20} color="#ffffff" />
+          </button>
+          <button
+            className="spotify-np-footer-btn"
+            onClick={() => setShowListenTogether(true)}
+            title="Listen Together (Shared Session)"
+          >
+            <Users size={20} color={listenSession ? '#1db954' : '#ffffff'} />
+          </button>
+          <button
+            className="spotify-np-footer-btn"
+            onClick={() => setShowInlineLyrics((p) => !p)}
+            title="Toggle Lyrics Panel"
+          >
+            <Mic2 size={20} color={showInlineLyrics ? '#1db954' : '#ffffff'} />
           </button>
           <button
             className="spotify-np-footer-btn"

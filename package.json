@@ -14,6 +14,7 @@
     "dev:all": "node scripts/dev-all.js",
     "build": "vite build",
     "build:render": "vite build",
+    "a11y:check": "node scripts/a11y-check.mjs",
     "preview": "vite preview",
     "cap:sync": "vite build && node -e \"import('fs').then(f=>f.rmSync('dist/downloads',{recursive:true,force:true}))\" && cap sync android",
     "cap:apk": "npm run cap:sync && cd android && gradlew.bat assembleDebug",

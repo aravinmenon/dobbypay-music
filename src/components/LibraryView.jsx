@@ -3,7 +3,7 @@ import { usePlayer } from '../context/PlayerContext';
 import {
   Heart, Plus, Play, Pause, Search, ArrowUpDown, Grid, List,
   Pin, Sparkles, Music, CheckCircle2, ChevronRight, X, ChevronLeft,
-  Shuffle, ArrowDownCircle, MoreHorizontal, MinusCircle, Check
+  Shuffle, ArrowDownCircle, MoreHorizontal, MinusCircle, Check, Users, Download
 } from 'lucide-react';
 import { CURATED_TRACKS } from '../data/indianMusicData';
 import { getSongCoverUrl } from '../services/phoneStorage';
@@ -27,6 +27,10 @@ export default function LibraryView() {
     currentUser,
     playAllSongs,
     setShowThemeModal,
+    setShowAiPlaylist,
+    setShowCollabPlaylist,
+    setShowDownloads,
+    followedArtists,
     setSearchQuery,
     recentlyPlayedTracks,
   } = usePlayer();
@@ -666,10 +670,59 @@ export default function LibraryView() {
           <Play size={18} fill="#000" color="#000" />
           <span>Play all songs</span>
         </button>
+        <button
+          type="button"
+          className="sp-chip active"
+          onClick={() => setShowAiPlaylist(true)}
+          style={{ flexShrink: 0 }}
+        >
+          <Sparkles size={15} /> Create with AI
+        </button>
+        <button
+          type="button"
+          className="sp-chip"
+          onClick={() => setShowCollabPlaylist(true)}
+          style={{ flexShrink: 0 }}
+        >
+          <Users size={15} /> Collab
+        </button>
+        <button
+          type="button"
+          className="sp-chip"
+          onClick={() => setShowDownloads(true)}
+          style={{ flexShrink: 0 }}
+        >
+          <Download size={15} /> Downloads
+        </button>
         <button type="button" className="sp-chip" onClick={() => setShowThemeModal(true)}>
           Theme
         </button>
       </div>
+
+      {/* Following Artists / Actors / Directors */}
+      {(followedArtists || []).length > 0 && (
+        <div style={{ padding: '0 16px 14px' }}>
+          <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#fff', marginBottom: 8 }}>
+            Following ({followedArtists.length})
+          </div>
+          <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
+            {followedArtists.map((fa) => (
+              <button
+                key={fa.name}
+                type="button"
+                className="sp-chip"
+                onClick={() => {
+                  setSearchQuery(fa.name);
+                  setActiveView('search');
+                }}
+                style={{ flexShrink: 0 }}
+              >
+                {fa.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* In-library Search Bar (revealed on toggle) */}
       {showSearchInput && (

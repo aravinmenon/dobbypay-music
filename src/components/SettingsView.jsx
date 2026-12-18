@@ -7,8 +7,10 @@ import {
 } from '../data/suggestedImages';
 import {
   ChevronLeft, Download, Upload, Heart, Palette, ShieldAlert, FileJson,
-  User, Smartphone, Save, ImagePlus, Trash2, LogOut, Shield, ShieldCheck
+  User, Smartphone, Save, ImagePlus, Trash2, LogOut, Shield, ShieldCheck,
+  Globe, Accessibility, Keyboard
 } from 'lucide-react';
+import { SUPPORTED_LOCALES, auditMissingTranslations } from '../i18n';
 
 export default function SettingsView() {
   const {
@@ -34,7 +36,20 @@ export default function SettingsView() {
     isSuperAdminRole,
     setShowAdminPanel,
     setShowSuperAdminModal,
+    uiLocale,
+    setUiLocale,
+    t,
+    reduceMotion,
+    setReduceMotion,
+    highContrast,
+    setHighContrast,
+    textScale,
+    setTextScale,
+    largeTouchTargets,
+    setLargeTouchTargets,
+    setShowShortcutsHelp,
   } = usePlayer();
+  const [i18nAudit, setI18nAudit] = useState(null);
 
   const fileInputRef = useRef(null);
   const imageInputRef = useRef(null);
@@ -452,6 +467,91 @@ export default function SettingsView() {
         </button>
       </section>
 
+      <section className="sp-settings-card">
+        <div className="sp-settings-action" style={{ cursor: 'default' }}>
+          <Globe size={20} color="#38bdf8" />
+          <div className="sp-settings-action-text">
+            <strong>{t('settings.language', 'App Language')}</strong>
+            <span>{t('settings.languageDesc', 'English, Tamil, Hindi, Telugu, Malayalam, Kannada')}</span>
+          </div>
+          <select
+            aria-label="App Language"
+            value={uiLocale || 'en'}
+            onChange={(e) => setUiLocale(e.target.value)}
+            style={{
+              background: 'rgba(255,255,255,0.08)',
+              color: 'inherit',
+              border: '1px solid rgba(255,255,255,0.16)',
+              borderRadius: 8,
+              padding: '6px 10px',
+            }}
+          >
+            {SUPPORTED_LOCALES.map((loc) => (
+              <option key={loc.code} value={loc.code} style={{ color: '#000' }}>
+                {loc.nativeLabel} ({loc.label})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="sp-settings-action" style={{ cursor: 'default', flexWrap: 'wrap', gap: 12 }}>
+          <Accessibility size={20} color="#a78bfa" />
+          <div className="sp-settings-action-text" style={{ flex: 1, minWidth: 180 }}>
+            <strong>{t('settings.accessibility', 'Accessibility')}</strong>
+            <span>{t('settings.accessibilityDesc', 'Reduce motion, high contrast, text size & touch targets')}</span>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+            <button
+              type="button"
+              className={`sp-chip ${reduceMotion ? 'active' : ''}`}
+              aria-pressed={reduceMotion}
+              onClick={() => setReduceMotion(!reduceMotion)}
+            >
+              Reduce Motion: {reduceMotion ? 'ON' : 'OFF'}
+            </button>
+            <button
+              type="button"
+              className={`sp-chip ${highContrast ? 'active' : ''}`}
+              aria-pressed={highContrast}
+              onClick={() => setHighContrast(!highContrast)}
+            >
+              High Contrast: {highContrast ? 'ON' : 'OFF'}
+            </button>
+            <button
+              type="button"
+              className={`sp-chip ${largeTouchTargets ? 'active' : ''}`}
+              aria-pressed={largeTouchTargets}
+              onClick={() => setLargeTouchTargets(!largeTouchTargets)}
+            >
+              Large Touch: {largeTouchTargets ? 'ON' : 'OFF'}
+            </button>
+            <select
+              aria-label="Text Scale"
+              value={textScale || 100}
+              onChange={(e) => setTextScale(Number(e.target.value))}
+              style={{
+                background: 'rgba(255,255,255,0.08)',
+                color: 'inherit',
+                border: '1px solid rgba(255,255,255,0.16)',
+                borderRadius: 8,
+                padding: '6px 10px',
+              }}
+            >
+              <option value={100} style={{ color: '#000' }}>Text 100%</option>
+              <option value={115} style={{ color: '#000' }}>Text 115%</option>
+              <option value={130} style={{ color: '#000' }}>Text 130%</option>
+            </select>
+            <button
+              type="button"
+              className="sp-chip"
+              onClick={() => setShowShortcutsHelp(true)}
+            >
+              <Keyboard size={14} /> Shortcuts (?)
+            </button>
+          </div>
+        </div>
+      </section>
+
       {(isAdminRole || isSuperAdminRole) && (
         <section className="sp-settings-card">
           {isAdminRole && (
@@ -479,6 +579,29 @@ export default function SettingsView() {
                 <span>Listening dashboard, approve, deactivate, reactivate</span>
               </div>
             </button>
+          )}
+          <button
+            type="button"
+            className="sp-settings-action"
+            onClick={async () => {
+              const report = await auditMissingTranslations();
+              setI18nAudit(report);
+            }}
+          >
+            <Globe size={20} color="#38bdf8" />
+            <div className="sp-settings-action-text">
+              <strong>Audit Translation Keys</strong>
+              <span>Check missing i18n keys across ta, hi, te, ml, kn</span>
+            </div>
+          </button>
+          {i18nAudit && (
+            <div style={{ padding: '10px 14px', fontSize: 12, opacity: 0.9 }}>
+              {Object.entries(i18nAudit).map(([loc, missing]) => (
+                <div key={loc}>
+                  <strong>{loc.toUpperCase()}</strong>: {missing.length === 0 ? 'All keys translated' : `${missing.length} missing (${missing.slice(0, 4).join(', ')})`}
+                </div>
+              ))}
+            </div>
           )}
         </section>
       )}

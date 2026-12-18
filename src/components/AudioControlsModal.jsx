@@ -30,6 +30,12 @@ export default function AudioControlsModal() {
     applyEqPreset,
     setEqBandGain,
     resetEq,
+    playbackRate,
+    setPlaybackRate,
+    skipSilence,
+    setSkipSilence,
+    smartVolume,
+    setSmartVolume,
   } = usePlayer();
 
   const [tab, setTab] = useState('eq'); // 'eq' | 'timer' | 'crossfade'
@@ -250,6 +256,70 @@ export default function AudioControlsModal() {
                   style={{ flex: 1, accentColor: 'var(--spotify-green)' }}
                 />
                 <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>8s</span>
+              </div>
+
+              {/* Playback Speed (0.5x - 2.0x) */}
+              <div style={{ marginTop: 22, paddingTop: 16, borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>Playback Speed (Pitch Preserved)</span>
+                  <span className="sp-chip active" style={{ fontSize: '0.76rem' }}>{playbackRate.toFixed(2)}x</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <input
+                    type="range"
+                    min={0.5}
+                    max={2.0}
+                    step={0.05}
+                    value={playbackRate}
+                    onChange={(e) => setPlaybackRate(Number(e.target.value))}
+                    aria-label="Playback speed"
+                    style={{ flex: 1, accentColor: 'var(--spotify-green)' }}
+                  />
+                </div>
+                <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+                  {[0.75, 1.0, 1.25, 1.5, 2.0].map((spd) => (
+                    <button
+                      key={spd}
+                      type="button"
+                      className={`sp-chip ${Math.abs(playbackRate - spd) < 0.01 ? 'active' : ''}`}
+                      onClick={() => setPlaybackRate(spd)}
+                      style={{ fontSize: '0.74rem', padding: '3px 9px' }}
+                    >
+                      {spd}x
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Skip Silence & Smart Volume */}
+              <div style={{ marginTop: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.04)' }}>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '0.86rem' }}>Skip Silence</div>
+                    <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Trim quiet dead air at track end</div>
+                  </div>
+                  <button
+                    type="button"
+                    className={`sp-chip ${skipSilence ? 'active' : ''}`}
+                    onClick={() => setSkipSilence((p) => !p)}
+                  >
+                    {skipSilence ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.04)' }}>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '0.86rem' }}>Smart Volume (Loudness Normalization)</div>
+                    <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Keep loudness consistent between tracks</div>
+                  </div>
+                  <button
+                    type="button"
+                    className={`sp-chip ${smartVolume ? 'active' : ''}`}
+                    onClick={() => setSmartVolume((p) => !p)}
+                  >
+                    {smartVolume ? 'ON' : 'OFF'}
+                  </button>
+                </div>
               </div>
             </div>
           )}

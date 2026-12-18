@@ -30,6 +30,60 @@ import {
   reviewDesignRequest,
 } from './designService.js';
 import {
+  createSession as createLtSession,
+  getSession as getLtSession,
+  joinSession as joinLtSession,
+  subscribeSession as subscribeLtSession,
+  syncSessionPlayback as syncLtPlayback,
+  updateSessionSettings as updateLtSettings,
+  leaveSession as leaveLtSession,
+} from './listenTogetherService.js';
+import { getOrBuildDailyMixes } from './mixService.js';
+import { getFeatureAnalytics, incrementFeatureAnalytics } from './featureAnalyticsService.js';
+import { checkAiRateLimit, generateAiPlaylist } from './aiPlaylistService.js';
+import { computeWrappedStats } from './wrappedService.js';
+import {
+  getUserFollows,
+  toggleFollowArtist,
+  toggleMuteArtist,
+  getUserNotifications,
+  markAllNotificationsRead,
+  startReleaseMonitorJob,
+} from './followService.js';
+import { checkHumRateLimit, recognizeHumAudio } from './humSearchService.js';
+import {
+  listPodcasts,
+  togglePodcastSubscription,
+  getUserSubscriptions,
+  ingestRssPodcast,
+  createAdminAudiobook,
+  recordPodcastPlayStat,
+} from './podcastService.js';
+import {
+  checkSocialRateLimit,
+  subscribeSocialStream,
+  getSocialOverview,
+  sendFriendRequest,
+  respondFriendRequest,
+  blockOrRemoveFriend,
+  setSocialPrivacy,
+  updateSocialNowPlaying,
+  postFeedActivity,
+  likeFeedItem,
+  commentFeedItem,
+  reportOrModerate,
+} from './socialService.js';
+import {
+  createCollabPlaylist,
+  getCollabPlaylist,
+  joinCollabPlaylist,
+  subscribeCollab,
+  addCollabTrack,
+  removeCollabTrack,
+  reorderCollabTracks,
+  revokeCollabMember,
+} from './collabPlaylistService.js';
+import {
   getFeatureFlags,
   getPlatformControlState,
   updateFeatureFlags,
@@ -2035,6 +2089,7 @@ async function handleListeningDashboard(req, res) {
 
     // If no analytics yet, return empty shaped payload (UI shows empty state)
     const dashboard = buildDashboardFromRows(playRows, userMap);
+    dashboard.featureAnalytics = getFeatureAnalytics();
     return res.json(dashboard);
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
@@ -2043,6 +2098,498 @@ async function handleListeningDashboard(req, res) {
 
 app.post('/api/plays/record', handleRecordPlay);
 app.post('/api/play/record', handleRecordPlay);
+
+// ─── Feature Analytics (Lyrics Views, Listen Together Sessions, Daily Mix Plays) ───
+app.post('/api/analytics/event', (req, res) => {
+  const type = String(req.body?.type || '').trim();
+  const state = incrementFeatureAnalytics(type);
+  return res.json({ success: true, featureAnalytics: state });
+});
+
+// ─── Synced Lyrics Endpoint (LRC / Plain-Text with JioSaavn fallback) ───
+app.get('/api/lyrics', async (req, res) => {
+  try {
+    const saavnId = String(req.query?.saavnId || '').trim();
+    const title = String(req.query?.title || '').trim();
+    const artist = String(req.query?.artist || '').trim();
+
+    let rawLyrics = '';
+    if (saavnId) {
+      try {
+        const url = `https://www.jiosaavn.com/api.php?__call=lyrics.getLyrics&lyrics_id=${encodeURIComponent(saavnId)}&ctx=web6dot0&api_version=4&_format=json&_marker=0`;
+        const resp = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+        if (resp.ok) {
+          const data = await resp.json().catch(() => null);
+          rawLyrics = data?.lyrics || '';
+        }
+      } catch (_) {}
+    }
+
+    if (!rawLyrics && title) {
+      try {
+        const q = `${title} ${artist}`.trim();
+        const searchUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&q=${encodeURIComponent(q)}&p=1&n=3&_format=json&_marker=0`;
+        const sResp = await fetch(searchUrl, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+        if (sResp.ok) {
+          const sData = await sResp.json().catch(() => null);
+          const first = sData?.results?.[0];
+          if (first?.id && first?.has_lyrics === 'true') {
+            const lUrl = `https://www.jiosaavn.com/api.php?__call=lyrics.getLyrics&lyrics_id=${encodeURIComponent(first.id)}&ctx=web6dot0&api_version=4&_format=json&_marker=0`;
+            const lResp = await fetch(lUrl, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+            if (lResp.ok) {
+              const lData = await lResp.json().catch(() => null);
+              rawLyrics = lData?.lyrics || '';
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (!rawLyrics) {
+      return res.json({ success: true, synced: false, lines: [] });
+    }
+
+    const cleaned = String(rawLyrics).replace(/<br\s*\/?>/gi, '\n');
+    const rawLines = cleaned.split('\n').map((l) => l.trim()).filter(Boolean);
+    const lrcRegex = /^\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)$/;
+    let hasLrc = false;
+    const lines = rawLines.map((line, idx) => {
+      const m = line.match(lrcRegex);
+      if (m) {
+        hasLrc = true;
+        const mins = Number(m[1]) || 0;
+        const secs = Number(m[2]) || 0;
+        const ms = m[3] ? Number(m[3].padEnd(3, '0')) / 1000 : 0;
+        return { time: Number((mins * 60 + secs + ms).toFixed(2)), text: m[4] || '♪' };
+      }
+      return { time: idx * 4, text: line };
+    });
+
+    return res.json({ success: true, synced: hasLrc, lines });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message, lines: [] });
+  }
+});
+
+// ─── Listen Together (Shared Sessions) Endpoints ───
+app.post('/api/listen-together/create', optionalAuth, (req, res) => {
+  try {
+    const user = req.auth || req.body?.user || { id: `guest_${Date.now()}`, name: 'Host' };
+    const session = createLtSession({
+      user,
+      track: req.body?.track || null,
+      position: req.body?.position || 0,
+      isPlaying: Boolean(req.body?.isPlaying),
+    });
+    incrementFeatureAnalytics('listen_together_create');
+    return res.json({ success: true, session });
+  } catch (err) {
+    return res.status(err.status || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/listen-together/:code', (req, res) => {
+  const session = getLtSession(req.params.code);
+  if (!session) return res.status(404).json({ success: false, error: 'Session not found' });
+  return res.json({ success: true, session });
+});
+
+app.post('/api/listen-together/:code/join', optionalAuth, (req, res) => {
+  try {
+    const user = req.auth || req.body?.user || { id: `guest_${Date.now()}`, name: 'Listener' };
+    const session = joinLtSession(req.params.code, user);
+    return res.json({ success: true, session });
+  } catch (err) {
+    return res.status(err.status || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/listen-together/:code/stream', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+  const unsub = subscribeLtSession(req.params.code, res);
+  if (!unsub) {
+    res.write(`event: ended\ndata: ${JSON.stringify({ reason: 'Session not found' })}\n\n`);
+    return res.end();
+  }
+  const keepAlive = setInterval(() => {
+    try { res.write(': ping\n\n'); } catch {}
+  }, 20000);
+  req.on('close', () => {
+    clearInterval(keepAlive);
+    unsub();
+  });
+});
+
+app.post('/api/listen-together/:code/sync', optionalAuth, (req, res) => {
+  try {
+    const user = req.auth || req.body?.user || {};
+    const session = syncLtPlayback(req.params.code, user, {
+      track: req.body?.track,
+      isPlaying: req.body?.isPlaying,
+      position: req.body?.position,
+    });
+    return res.json({ success: true, session });
+  } catch (err) {
+    return res.status(err.status || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/listen-together/:code/settings', optionalAuth, (req, res) => {
+  try {
+    const user = req.auth || req.body?.user || {};
+    const session = updateLtSettings(req.params.code, user, {
+      allowAllControl: Boolean(req.body?.allowAllControl),
+    });
+    return res.json({ success: true, session });
+  } catch (err) {
+    return res.status(err.status || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/listen-together/:code/leave', optionalAuth, (req, res) => {
+  const user = req.auth || req.body?.user || {};
+  const result = leaveLtSession(req.params.code, user, { endAll: Boolean(req.body?.endAll) });
+  return res.json({ success: true, ...result });
+});
+
+// ─── Daily Mix 1-4 & Personalized Recommendations (24h cached) ───
+app.post('/api/mixes/daily', optionalAuth, (req, res) => {
+  try {
+    const userId = req.auth?.userId || req.body?.userId || 'guest';
+    const data = getOrBuildDailyMixes({
+      userId,
+      history: req.body?.history || [],
+      likedTracks: req.body?.likedTracks || [],
+      catalog: req.body?.catalog || [],
+    });
+    return res.json({ success: true, ...data });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ─── AI Playlist Generator (with per-user rate limit) ───
+app.post('/api/ai/playlist', optionalAuth, (req, res) => {
+  try {
+    const userKey = req.auth?.userId || req.body?.userId || req.ip || 'anon';
+    const rate = checkAiRateLimit(userKey);
+    if (!rate.allowed) {
+      return res.status(429).json({
+        success: false,
+        error: `Rate limit reached. Try again in ${rate.retryAfterSec}s.`,
+        retryAfterSec: rate.retryAfterSec,
+      });
+    }
+    const result = generateAiPlaylist({
+      prompt: req.body?.prompt || '',
+      chips: req.body?.chips || {},
+      catalog: req.body?.catalog || [],
+    });
+    return res.json({ success: true, ...result, remainingQuota: rate.remaining });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ─── Collaborative Playlists ───
+app.post('/api/collab/create', optionalAuth, (req, res) => {
+  try {
+    const user = req.auth || req.body?.user || { id: `user_${Date.now()}`, name: 'Owner' };
+    const playlist = createCollabPlaylist({
+      title: req.body?.title || 'Shared Playlist',
+      user,
+      tracks: req.body?.tracks || [],
+    });
+    incrementFeatureAnalytics('shared_playlist_create');
+    return res.json({ success: true, playlist });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/collab/:code', (req, res) => {
+  const playlist = getCollabPlaylist(req.params.code);
+  if (!playlist) return res.status(404).json({ success: false, error: 'Collaborative playlist not found' });
+  return res.json({ success: true, playlist });
+});
+
+app.post('/api/collab/:code/join', optionalAuth, (req, res) => {
+  try {
+    const user = req.auth || req.body?.user || { id: `guest_${Date.now()}`, name: 'Collaborator' };
+    const playlist = joinCollabPlaylist(req.params.code, user, req.body?.role || 'editor');
+    return res.json({ success: true, playlist });
+  } catch (err) {
+    return res.status(err.status || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/collab/:code/stream', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+  const unsub = subscribeCollab(req.params.code, res);
+  if (!unsub) {
+    res.write(`event: error\ndata: ${JSON.stringify({ error: 'Not found' })}\n\n`);
+    return res.end();
+  }
+  const ping = setInterval(() => {
+    try { res.write(': ping\n\n'); } catch {}
+  }, 20000);
+  req.on('close', () => {
+    clearInterval(ping);
+    unsub();
+  });
+});
+
+app.post('/api/collab/:code/tracks', optionalAuth, (req, res) => {
+  try {
+    const user = req.auth || req.body?.user || {};
+    const action = req.body?.action || 'add';
+    let playlist;
+    if (action === 'remove') {
+      playlist = removeCollabTrack(req.params.code, user, req.body?.index);
+    } else if (action === 'reorder') {
+      playlist = reorderCollabTracks(req.params.code, user, req.body?.fromIndex, req.body?.toIndex);
+    } else {
+      playlist = addCollabTrack(req.params.code, user, req.body?.track);
+    }
+    return res.json({ success: true, playlist });
+  } catch (err) {
+    return res.status(err.status || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/collab/:code/revoke', optionalAuth, (req, res) => {
+  try {
+    const user = req.auth || req.body?.user || {};
+    const playlist = revokeCollabMember(req.params.code, user, req.body?.targetUserId);
+    return res.json({ success: true, playlist });
+  } catch (err) {
+    return res.status(err.status || 500).json({ success: false, error: err.message });
+  }
+});
+// ─── Sona Wrapped & Personal Listening Stats ───
+app.post('/api/wrapped', optionalAuth, async (req, res) => {
+  try {
+    const userId = req.auth?.userId || req.body?.userId || 'guest';
+    const period = req.body?.period || 'year';
+    let plays = [];
+    try {
+      const [rows] = await pool.query(`SELECT * FROM song_plays WHERE user_id = ?`, [userId]);
+      plays = rows || [];
+    } catch {
+      plays = inMemorySongPlays.filter((p) => String(p.user_id) === String(userId));
+    }
+    const stats = computeWrappedStats({
+      userId,
+      period,
+      plays,
+      history: req.body?.history || [],
+    });
+    return res.json({ success: true, stats });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ─── Follow Artists & New Release Notifications ───
+app.get('/api/follow', optionalAuth, (req, res) => {
+  const userId = req.auth?.userId || req.query?.userId || 'guest';
+  return res.json({ success: true, ...getUserFollows(userId) });
+});
+
+app.post('/api/follow', optionalAuth, (req, res) => {
+  const userId = req.auth?.userId || req.body?.userId || 'guest';
+  const result = toggleFollowArtist(userId, req.body?.artist);
+  if (result.isFollowing) incrementFeatureAnalytics('artist_follow');
+  return res.json({ success: true, ...result });
+});
+
+app.post('/api/follow/mute', optionalAuth, (req, res) => {
+  const userId = req.auth?.userId || req.body?.userId || 'guest';
+  const result = toggleMuteArtist(userId, req.body?.artistName);
+  return res.json({ success: true, ...result });
+});
+
+app.get('/api/notifications', optionalAuth, (req, res) => {
+  const userId = req.auth?.userId || req.query?.userId || 'guest';
+  return res.json({ success: true, ...getUserNotifications(userId) });
+});
+
+app.post('/api/notifications/read-all', optionalAuth, (req, res) => {
+  const userId = req.auth?.userId || req.body?.userId || 'guest';
+  return res.json({ success: true, ...markAllNotificationsRead(userId) });
+});
+
+// ─── Hum or Sing to Search (Memory upload, rate-limited, immediate cleanup) ───
+const humUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+});
+
+app.post('/api/search/hum', optionalAuth, humUpload.single('audio'), async (req, res) => {
+  try {
+    const userKey = req.auth?.userId || req.body?.userId || req.ip || 'anon';
+    const rate = checkHumRateLimit(userKey);
+    if (!rate.allowed) {
+      return res.status(429).json({
+        success: false,
+        error: `Too many hum searches. Try again in ${rate.retryAfterSec}s.`,
+      });
+    }
+    incrementFeatureAnalytics('hum_attempt');
+    const catalog = (() => {
+      try { return JSON.parse(req.body?.catalog || '[]'); } catch { return []; }
+    })();
+    const result = await recognizeHumAudio(req.file?.buffer, {
+      durationSec: Number(req.body?.durationSec || 5),
+      catalog,
+    });
+    if (result.matched) incrementFeatureAnalytics('hum_success');
+    if (req.file) req.file.buffer = null;
+    return res.json({ success: true, ...result });
+  } catch (err) {
+    return res.status(err.status || 500).json({ success: false, error: err.message });
+  }
+});
+
+// Start background release monitor job
+startReleaseMonitorJob(pool);
+
+// ─── Podcasts & Audiobooks Endpoints ───
+app.get('/api/podcasts', optionalAuth, (req, res) => {
+  const userId = req.auth?.userId || req.query?.userId || 'guest';
+  const data = listPodcasts({
+    category: req.query?.category || 'all',
+    language: req.query?.language || 'all',
+    search: req.query?.search || '',
+  });
+  return res.json({ success: true, ...data, subscriptions: getUserSubscriptions(userId) });
+});
+
+app.post('/api/podcasts/subscribe', optionalAuth, (req, res) => {
+  const userId = req.auth?.userId || req.body?.userId || 'guest';
+  return res.json({ success: true, ...togglePodcastSubscription(userId, req.body?.showId) });
+});
+
+app.post('/api/podcasts/play', optionalAuth, (_req, res) => {
+  const count = recordPodcastPlayStat();
+  incrementFeatureAnalytics('podcast_play');
+  return res.json({ success: true, podcastPlays: count });
+});
+
+app.post('/api/admin/podcasts/rss', requireStaff, async (req, res) => {
+  try {
+    const show = await ingestRssPodcast({
+      rssUrl: req.body?.rssUrl,
+      language: req.body?.language || 'english',
+      category: req.body?.category || 'Podcast',
+    });
+    return res.json({ success: true, show });
+  } catch (err) {
+    return res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/admin/audiobooks', requireStaff, (req, res) => {
+  const book = createAdminAudiobook(req.body || {});
+  return res.json({ success: true, show: book });
+});
+
+// ─── Social Feed & Friend Activity Endpoints ───
+app.get('/api/social/overview', optionalAuth, (req, res) => {
+  const userId = req.auth?.userId || req.query?.userId || 'guest';
+  return res.json({ success: true, ...getSocialOverview(userId) });
+});
+
+app.get('/api/social/stream', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+  const unsub = subscribeSocialStream(res);
+  const ping = setInterval(() => { try { res.write(': ping\n\n'); } catch {} }, 20000);
+  req.on('close', () => { clearInterval(ping); unsub(); });
+});
+
+app.get('/api/social/users/search', optionalAuth, async (req, res) => {
+  const q = String(req.query?.q || '').trim().toLowerCase();
+  if (!q) return res.json({ success: true, users: [] });
+  try {
+    const [rows] = await pool.query(
+      `SELECT id, name, email FROM users WHERE LOWER(name) LIKE ? OR LOWER(email) LIKE ? LIMIT 10`,
+      [`%${q}%`, `%${q}%`]
+    );
+    return res.json({ success: true, users: rows || [] });
+  } catch {
+    return res.json({ success: true, users: [] });
+  }
+});
+
+app.post('/api/social/friends/request', optionalAuth, (req, res) => {
+  try {
+    const from = req.auth ? { id: req.auth.userId, name: req.auth.name } : req.body?.fromUser;
+    if (!checkSocialRateLimit(from?.id)) return res.status(429).json({ success: false, error: 'Rate limit exceeded' });
+    return res.json({ success: true, ...sendFriendRequest(from, req.body?.toUser) });
+  } catch (err) {
+    return res.status(err.status || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/social/friends/respond', optionalAuth, (req, res) => {
+  const uid = req.auth?.userId || req.body?.userId || 'guest';
+  const uname = req.auth?.name || req.body?.userName || 'Friend';
+  const out = respondFriendRequest(uid, uname, req.body?.fromUserId, Boolean(req.body?.accept));
+  if (out.addedConnection) incrementFeatureAnalytics('friend_connect');
+  return res.json({ success: true, ...out });
+});
+
+app.post('/api/social/friends/remove', optionalAuth, (req, res) => {
+  const uid = req.auth?.userId || req.body?.userId || 'guest';
+  return res.json({ success: true, ...blockOrRemoveFriend(uid, req.body?.targetUserId, Boolean(req.body?.block)) });
+});
+
+app.post('/api/social/privacy', optionalAuth, (req, res) => {
+  const uid = req.auth?.userId || req.body?.userId || 'guest';
+  return res.json({ success: true, ...setSocialPrivacy(uid, req.body?.privacy) });
+});
+
+app.post('/api/social/now-playing', optionalAuth, (req, res) => {
+  const user = req.auth ? { id: req.auth.userId, name: req.auth.name } : req.body?.user;
+  updateSocialNowPlaying(user, req.body?.track);
+  return res.json({ success: true });
+});
+
+app.post('/api/social/feed', optionalAuth, (req, res) => {
+  const user = req.auth ? { id: req.auth.userId, name: req.auth.name } : req.body?.user;
+  if (!checkSocialRateLimit(user?.id)) return res.status(429).json({ success: false, error: 'Rate limit exceeded' });
+  const item = postFeedActivity(user, req.body || {});
+  return res.json({ success: true, item });
+});
+
+app.post('/api/social/feed/:id/like', optionalAuth, (req, res) => {
+  const uid = req.auth?.userId || req.body?.userId || 'guest';
+  return res.json({ success: true, item: likeFeedItem(uid, req.params.id) });
+});
+
+app.post('/api/social/feed/:id/comment', optionalAuth, (req, res) => {
+  const user = req.auth ? { id: req.auth.userId, name: req.auth.name } : req.body?.user;
+  if (!checkSocialRateLimit(user?.id)) return res.status(429).json({ success: false, error: 'Rate limit exceeded' });
+  return res.json({ success: true, item: commentFeedItem(user, req.params.id, req.body?.text) });
+});
+
+app.post('/api/social/report', optionalAuth, (req, res) => {
+  return res.json({ success: true, ...reportOrModerate({ action: 'report', ...req.body, actor: req.auth?.name || 'User' }) });
+});
+
+app.post('/api/admin/social/moderate', requireStaff, (req, res) => {
+  return res.json({ success: true, ...reportOrModerate({ action: 'delete_comment', ...req.body, actor: req.auth?.name || 'Admin' }) });
+});
+
 app.get('/api/admin/listening-dashboard', handleListeningDashboard);
 app.get('/api/admin/play-dashboard', handleListeningDashboard);
 

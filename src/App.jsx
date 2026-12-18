@@ -31,12 +31,24 @@ const SuperAdminStorageModal = lazy(() => import('./components/SuperAdminStorage
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
 const ThemeSettingsModal = lazy(() => import('./components/ThemeSettingsModal'));
 const AudioControlsModal = lazy(() => import('./components/AudioControlsModal'));
+const ListenTogetherModal = lazy(() => import('./components/ListenTogetherModal'));
+const AiPlaylistModal = lazy(() => import('./components/AiPlaylistModal'));
+const CollabPlaylistModal = lazy(() => import('./components/CollabPlaylistModal'));
+const CarModeModal = lazy(() => import('./components/CarModeModal'));
+const DownloadsModal = lazy(() => import('./components/DownloadsModal'));
+const WrappedStatsModal = lazy(() => import('./components/WrappedStatsModal'));
+const NotificationCenterModal = lazy(() => import('./components/NotificationCenterModal'));
+const SoundscapesModal = lazy(() => import('./components/SoundscapesModal'));
+const HumSearchModal = lazy(() => import('./components/HumSearchModal'));
 const SettingsView = lazy(() => import('./components/SettingsView'));
 const HistoryView = lazy(() => import('./components/HistoryView'));
 const QueueSheet = lazy(() => import('./components/QueueSheet'));
+const PodcastsView = lazy(() => import('./components/PodcastsView'));
+const SocialActivityModal = lazy(() => import('./components/SocialActivityModal'));
+const ShortcutsHelpModal = lazy(() => import('./components/ShortcutsHelpModal'));
 
 function MainLayout() {
-  const { activeView, sidebarOpen, setSidebarOpen, searchQuery, featureFlags } = usePlayer();
+  const { activeView, sidebarOpen, setSidebarOpen, searchQuery, featureFlags, currentTrack } = usePlayer();
   const contentRef = useRef(null);
   const [isWeb, setIsWeb] = useState(() => isWebSurface());
 
@@ -59,13 +71,17 @@ function MainLayout() {
 
   return (
     <div className={`app-container ${isWeb ? 'app-container--web' : 'app-container--mobile'}`}>
+      <a href="#main-content" className="skip-to-content">Skip to main content</a>
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {currentTrack ? `Now playing: ${currentTrack.title}${currentTrack.artist ? ` by ${currentTrack.artist}` : ''}` : ''}
+      </div>
       <div className="main-viewport">
         {sidebarOpen && (
           <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)} />
         )}
         {isWeb ? <WebSidebar /> : null}
         <Sidebar />
-        <main className="content-wrapper" ref={contentRef}>
+        <main id="main-content" tabIndex={-1} className="content-wrapper" ref={contentRef}>
           <TopNav />
           <Suspense fallback={null}>
             {activeView === 'home' && <HomeView />}
@@ -81,6 +97,7 @@ function MainLayout() {
             {activeView === 'liked' && <LibraryView />}
             {activeView === 'settings' && <SettingsView />}
             {activeView === 'history' && <HistoryView />}
+            {activeView === 'podcasts' && <PodcastsView />}
           </Suspense>
         </main>
         <Suspense fallback={null}>
@@ -91,6 +108,17 @@ function MainLayout() {
           <QueueSheet />
           <ThemeSettingsModal />
           <AudioControlsModal />
+          <ListenTogetherModal />
+          <AiPlaylistModal />
+          <CollabPlaylistModal />
+          <CarModeModal />
+          <DownloadsModal />
+          <WrappedStatsModal />
+          <NotificationCenterModal />
+          <SoundscapesModal />
+          <HumSearchModal />
+          <SocialActivityModal />
+          <ShortcutsHelpModal />
           <DobbyPayTipModal />
           <DobbyPayWalletModal />
           <DobbyAuthModal />

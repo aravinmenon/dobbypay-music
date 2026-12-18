@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { usePlayer } from '../context/PlayerContext';
-import { ALL_ACTORS } from '../data/indianMusicData';
+import { ALL_ACTORS, CURATED_TRACKS } from '../data/indianMusicData';
 import { getSongCoverUrl } from '../services/phoneStorage';
-import { Heart, Play, Disc3, Clapperboard, Radio } from 'lucide-react';
+import { apiFetch } from '../services/authService';
+import { Heart, Play, Disc3, Clapperboard, Radio, Sparkles, Car, Download, Users, Waves, Bell, Mic, BarChart3, Podcast } from 'lucide-react';
 import { buildDailyMixQueue } from '../services/dailyMix';
 import { MOOD_RADIOS, DECADE_RADIOS, buildMoodRadioQueue, buildDecadeRadioQueue } from '../services/radioEngine';
 
@@ -108,11 +109,72 @@ export default function HomeView() {
     setSearchQuery,
     setShowThemeModal,
     setShowQueue,
+    setShowAiPlaylist,
+    setShowCollabPlaylist,
+    setShowCarMode,
+    setShowDownloads,
+    setShowWrapped,
+    setShowSoundscapes,
+    setShowNotifications,
+    setShowHumSearch,
+    setShowSocialModal,
+    followedArtists,
     triggerToast,
     recentlyPlayedTracks,
+    likedTracksData,
+    recordDailyMixPlay,
   } = usePlayer();
+  const [newEpisodes, setNewEpisodes] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    apiFetch('podcasts')
+      .then((res) => {
+        if (!active || !res?.success) return;
+        const eps = [];
+        (res.shows || []).forEach((s) => {
+          (s.episodes || []).slice(0, 2).forEach((ep) => {
+            eps.push({
+              id: ep.id,
+              title: ep.title,
+              artist: s.title,
+              audioUrl: ep.audioUrl,
+              image: s.cover,
+              durationSec: ep.durationSec || 300,
+              isPodcast: true,
+              showId: s.id,
+            });
+          });
+        });
+        setNewEpisodes(eps.slice(0, 8));
+      })
+      .catch(() => { });
+    return () => { active = false; };
+  }, []);
 
   const [filter, setFilter] = useState('All');
+  const [personalizedMixes, setPersonalizedMixes] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch('mixes/daily', {
+      method: 'POST',
+      body: JSON.stringify({
+        userId: currentUser?.id || currentUser?.userId || 'guest',
+        history: (recentlyPlayedTracks || []).slice(0, 30),
+        likedTracks: (likedTracksData || []).slice(0, 30),
+        catalog: CURATED_TRACKS.slice(0, 60),
+      }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data && Array.isArray(data.dailyMixes)) {
+          setPersonalizedMixes(data);
+        }
+      })
+      .catch(() => { });
+    return () => { cancelled = true; };
+  }, [currentUser?.id, recentlyPlayedTracks?.length]);
   const initial = (currentUser?.name || currentUser?.username || 'A').charAt(0).toUpperCase();
 
   const openSearchPage = (query) => {
@@ -177,11 +239,11 @@ export default function HomeView() {
     const rest =
       fromHistory.length > 0
         ? [
-            ...fromHistory,
-            ...FALLBACK_QUICK_REST.filter(
-              (f) => !fromHistory.some((h) => h.title.toLowerCase() === f.title.toLowerCase())
-            ),
-          ].slice(0, 5)
+          ...fromHistory,
+          ...FALLBACK_QUICK_REST.filter(
+            (f) => !fromHistory.some((h) => h.title.toLowerCase() === f.title.toLowerCase())
+          ),
+        ].slice(0, 5)
         : FALLBACK_QUICK_REST;
     return [LIKED_QUICK, ...rest];
   }, [recentlyPlayedTracks]);
@@ -244,6 +306,106 @@ export default function HomeView() {
           style={{ flexShrink: 0 }}
         >
           Theme
+        </button>
+        <button
+          type="button"
+          className="sp-chip active"
+          onClick={() => setShowAiPlaylist(true)}
+          style={{ flexShrink: 0 }}
+          title="Create Playlist with AI"
+        >
+          <Sparkles size={15} />
+          Create with AI
+        </button>
+        <button
+          type="button"
+          className="sp-chip"
+          onClick={() => setShowCollabPlaylist(true)}
+          style={{ flexShrink: 0 }}
+          title="Collaborative Playlists"
+        >
+          <Users size={15} />
+          Collab
+        </button>
+        <button
+          type="button"
+          className="sp-chip"
+          onClick={() => setShowCarMode(true)}
+          style={{ flexShrink: 0 }}
+          title="Car Mode"
+        >
+          <Car size={15} />
+          Car Mode
+        </button>
+        <button
+          type="button"
+          className="sp-chip"
+          onClick={() => setShowDownloads(true)}
+          style={{ flexShrink: 0 }}
+          title="Smart Downloads"
+        >
+          <Download size={15} />
+          Downloads
+        </button>
+        <button
+          type="button"
+          className="sp-chip"
+          onClick={() => setShowWrapped(true)}
+          style={{ flexShrink: 0 }}
+          title="Sona Wrapped & My Stats"
+        >
+          <BarChart3 size={15} />
+          My Stats
+        </button>
+        <button
+          type="button"
+          className="sp-chip"
+          onClick={() => setShowSoundscapes(true)}
+          style={{ flexShrink: 0 }}
+          title="Focus & Sleep Soundscapes"
+        >
+          <Waves size={15} />
+          Soundscapes
+        </button>
+        <button
+          type="button"
+          className="sp-chip"
+          onClick={() => setShowHumSearch(true)}
+          style={{ flexShrink: 0 }}
+          title="Hum or Sing to Search"
+        >
+          <Mic size={15} />
+          Hum Search
+        </button>
+        <button
+          type="button"
+          className="sp-chip"
+          onClick={() => setShowNotifications(true)}
+          style={{ flexShrink: 0 }}
+          title="New Release Alerts"
+        >
+          <Bell size={15} />
+          Alerts
+        </button>
+        <button
+          type="button"
+          className="sp-chip"
+          onClick={() => setActiveView('podcasts')}
+          style={{ flexShrink: 0 }}
+          title="Podcasts & Audiobooks"
+        >
+          <Podcast size={15} />
+          Podcasts
+        </button>
+        <button
+          type="button"
+          className="sp-chip"
+          onClick={() => setShowSocialModal(true)}
+          style={{ flexShrink: 0 }}
+          title="Friend Activity & Social Feed"
+        >
+          <Users size={15} />
+          Friends
         </button>
       </div>
 
@@ -366,6 +528,96 @@ export default function HomeView() {
         </div>
       </section>
 
+      {/* Daily Mix 1-4 (Personalized 24h Cached) */}
+      {personalizedMixes?.dailyMixes?.length > 0 && (
+        <section className="sp-shelf">
+          <div className="sp-shelf-head">
+            <h2>Daily Mixes for you</h2>
+          </div>
+          <div className="sp-shelf-row">
+            {personalizedMixes.dailyMixes.map((dm) => (
+              <button
+                key={dm.id}
+                type="button"
+                className="sp-mix-card"
+                onClick={() => {
+                  if (dm.tracks?.length) {
+                    playTrack(dm.tracks[0], dm.tracks);
+                    recordDailyMixPlay?.();
+                    triggerToast(`🎧 ${dm.title} · ${dm.tracks.length} songs`);
+                  }
+                }}
+              >
+                <div
+                  className="sp-mix-art"
+                  style={{
+                    background: `linear-gradient(135deg, ${dm.color || '#FF6B00'} 0%, #111827 100%)`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minHeight: 112,
+                    borderRadius: 10,
+                  }}
+                >
+                  <Disc3 size={34} color="#fff" />
+                  <span className="sp-mix-badge" style={{ background: dm.color || '#FF6B00' }}>
+                    {dm.title}
+                  </span>
+                </div>
+                <p className="sp-mix-artists">{dm.title}</p>
+                <p className="sp-mix-count">{dm.subtitle}</p>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Because you listened to X */}
+      {personalizedMixes?.becauseYouListened?.tracks?.length > 0 && (
+        <section className="sp-shelf">
+          <div className="sp-shelf-head">
+            <h2>Because you listened to {personalizedMixes.becauseYouListened.anchorTitle}</h2>
+          </div>
+          <div className="sp-shelf-row">
+            {personalizedMixes.becauseYouListened.tracks.slice(0, 10).map((t, i) => (
+              <button
+                key={`byl-${t.id || t.title}-${i}`}
+                type="button"
+                className="sp-album-card"
+                onClick={() => playTrack(t, personalizedMixes.becauseYouListened.tracks)}
+              >
+                <img src={getSongCoverUrl(t, 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=200')} alt="" />
+                <span className="sp-album-title">{t.title}</span>
+                <span className="sp-album-sub">{t.artist}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Rediscover (Liked songs not played in 30+ days) */}
+      {personalizedMixes?.rediscover?.length > 0 && (
+        <section className="sp-shelf">
+          <div className="sp-shelf-head">
+            <h2>Rediscover</h2>
+          </div>
+          <div className="sp-shelf-row">
+            {personalizedMixes.rediscover.slice(0, 10).map((t, i) => (
+              <button
+                key={`rediscover-${t.id || t.title}-${i}`}
+                type="button"
+                className="sp-album-card"
+                onClick={() => playTrack(t, personalizedMixes.rediscover)}
+              >
+                <img src={getSongCoverUrl(t, 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=200')} alt="" />
+                <span className="sp-album-title">{t.title}</span>
+                <span className="sp-album-sub">{t.artist}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Decade Radio */}
       <section className="sp-shelf">
         <div className="sp-shelf-head">
@@ -403,6 +655,33 @@ export default function HomeView() {
         </div>
       </section>
 
+      {/* New from artists you follow */}
+      {(followedArtists || []).length > 0 && (
+        <section className="sp-shelf">
+          <div className="sp-shelf-head">
+            <h2>New from artists you follow</h2>
+          </div>
+          <div className="sp-shelf-row">
+            {CURATED_TRACKS.filter((t) =>
+              followedArtists.some((f) => `${t.artist || ''} ${t.director || ''}`.toLowerCase().includes(f.name.toLowerCase()))
+            )
+              .slice(0, 10)
+              .map((t, i) => (
+                <button
+                  key={`followed-rel-${t.id || t.title}-${i}`}
+                  type="button"
+                  className="sp-album-card"
+                  onClick={() => playTrack(t)}
+                >
+                  <img src={getSongCoverUrl(t, 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=200')} alt="" />
+                  <span className="sp-album-title">{t.title}</span>
+                  <span className="sp-album-sub">{t.artist}</span>
+                </button>
+              ))}
+          </div>
+        </section>
+      )}
+
       {/* Popular actors — same card style, opens Actors page */}
       <section className="sp-shelf">
         <div className="sp-shelf-head">
@@ -420,7 +699,7 @@ export default function HomeView() {
               onClick={() => {
                 try {
                   sessionStorage.setItem('open_actor_name', actor.name);
-                } catch (_) {}
+                } catch (_) { }
                 setActiveView('actors');
               }}
             >
@@ -431,6 +710,31 @@ export default function HomeView() {
           ))}
         </div>
       </section>
+
+      {newEpisodes.length > 0 && (
+        <section className="sp-shelf">
+          <div className="sp-shelf-head">
+            <h2>New episodes</h2>
+            <button type="button" className="sp-chip" onClick={() => setActiveView('podcasts')}>
+              See all
+            </button>
+          </div>
+          <div className="sp-shelf-row">
+            {newEpisodes.map((ep) => (
+              <button
+                key={ep.id}
+                type="button"
+                className="sp-hit-card"
+                onClick={() => playTrack(ep, newEpisodes)}
+              >
+                <img src={ep.image} alt="" className="sp-hit-img" />
+                <span className="sp-hit-title">{ep.title}</span>
+                <span className="sp-hit-sub">{ep.artist}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

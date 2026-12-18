@@ -395,3 +395,43 @@ export function getSongCoverUrl(track, fallback = '') {
   if (title && map[`title:${title}`]) return map[`title:${title}`];
   return track.coverUrl || track.image || fallback || '';
 }
+
+const LYRICS_CACHE_KEY = 'dobbypay_offline_lyrics_v1';
+
+function lyricsTrackKey(track) {
+  if (!track) return '';
+  if (track.id) return `id:${track.id}`;
+  return `t:${String(track.title || '').toLowerCase().trim()}::${String(track.artist || '').toLowerCase().trim()}`;
+}
+
+export function getCachedLyrics(track) {
+  const key = lyricsTrackKey(track);
+  if (!key) return null;
+  try {
+    const raw = JSON.parse(localStorage.getItem(LYRICS_CACHE_KEY) || '{}');
+    return raw[key] || null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLyricsOffline(track, payload) {
+  const key = lyricsTrackKey(track);
+  if (!key || !payload?.lines?.length) return false;
+  try {
+    const raw = JSON.parse(localStorage.getItem(LYRICS_CACHE_KEY) || '{}');
+    const keys = Object.keys(raw);
+    if (keys.length > 60) {
+      delete raw[keys[0]];
+    }
+    raw[key] = {
+      synced: Boolean(payload.synced),
+      lines: payload.lines,
+      cachedAt: Date.now(),
+    };
+    localStorage.setItem(LYRICS_CACHE_KEY, JSON.stringify(raw));
+    return true;
+  } catch {
+    return false;
+  }
+}
