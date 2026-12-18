@@ -46,9 +46,24 @@ const QueueSheet = lazy(() => import('./components/QueueSheet'));
 const PodcastsView = lazy(() => import('./components/PodcastsView'));
 const SocialActivityModal = lazy(() => import('./components/SocialActivityModal'));
 const ShortcutsHelpModal = lazy(() => import('./components/ShortcutsHelpModal'));
+const PlansView = lazy(() => import('./components/PlansView'));
+const GamesView = lazy(() => import('./components/GamesView'));
+const CastDeviceModal = lazy(() => import('./components/CastDeviceModal'));
+const FamilyProfilesModal = lazy(() => import('./components/FamilyProfilesModal'));
+const KidsBedtimeLock = lazy(() => import('./components/KidsBedtimeLock'));
 
 function MainLayout() {
-  const { activeView, sidebarOpen, setSidebarOpen, searchQuery, featureFlags, currentTrack } = usePlayer();
+  const {
+    activeView,
+    sidebarOpen,
+    setSidebarOpen,
+    searchQuery,
+    featureFlags,
+    currentTrack,
+    kidsGate,
+  } = usePlayer();
+  const kidsHideSocial = !!kidsGate?.hideSocial;
+  const kidsHideHum = !!kidsGate?.hideHumSearch;
   const contentRef = useRef(null);
   const [isWeb, setIsWeb] = useState(() => isWebSurface());
 
@@ -98,6 +113,8 @@ function MainLayout() {
             {activeView === 'settings' && <SettingsView />}
             {activeView === 'history' && <HistoryView />}
             {activeView === 'podcasts' && <PodcastsView />}
+            {activeView === 'plans' && featureFlags?.premiumCheckout !== false && <PlansView />}
+            {activeView === 'games' && featureFlags?.musicQuiz !== false && <GamesView />}
           </Suspense>
         </main>
         <Suspense fallback={null}>
@@ -116,14 +133,17 @@ function MainLayout() {
           <WrappedStatsModal />
           <NotificationCenterModal />
           <SoundscapesModal />
-          <HumSearchModal />
-          <SocialActivityModal />
+          {!kidsHideHum ? <HumSearchModal /> : null}
+          {!kidsHideSocial ? <SocialActivityModal /> : null}
           <ShortcutsHelpModal />
           <DobbyPayTipModal />
           <DobbyPayWalletModal />
           <DobbyAuthModal />
           <SuperAdminStorageModal />
           <AdminPanel />
+          {featureFlags?.castConnect !== false ? <CastDeviceModal /> : null}
+          {featureFlags?.familyProfiles !== false ? <FamilyProfilesModal /> : null}
+          {featureFlags?.familyProfiles !== false ? <KidsBedtimeLock /> : null}
         </Suspense>
         <DobbyPayToast />
       </div>

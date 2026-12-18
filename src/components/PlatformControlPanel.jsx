@@ -7,12 +7,25 @@ const SWITCH_ITEMS = [
   { key: 'videosPage', label: 'Music Videos Page', desc: 'Show Videos tab in desktop & mobile navigation' },
   { key: 'apkDownload', label: 'Android APK Download Button', desc: 'Show Download Latest APK on login screen' },
   { key: 'designRequests', label: 'User Design Template Requests', desc: 'Allow regular users to request UI template changes' },
+  { key: 'premiumCheckout', label: 'Premium Plans & Razorpay', desc: 'Show Premium plans, trials, and checkout' },
+  { key: 'castConnect', label: 'Cast & Connect Devices', desc: 'Show Connect to a device in player / Now Playing' },
+  { key: 'familyProfiles', label: 'Family Profiles & Kids Mode', desc: 'Enable multi-profile picker and parental controls' },
+  { key: 'musicQuiz', label: 'Music Quiz & Daily Challenges', desc: 'Show Games section and quiz leaderboards' },
 ];
 
 export default function PlatformControlPanel({ accent = '#f59e0b', triggerToast }) {
   const [loading, setLoading] = useState(true);
   const [savingKey, setSavingKey] = useState('');
-  const [flags, setFlags] = useState({ walletVip: false, videosPage: true, apkDownload: true, designRequests: true });
+  const [flags, setFlags] = useState({
+    walletVip: false,
+    videosPage: true,
+    apkDownload: true,
+    designRequests: true,
+    premiumCheckout: true,
+    castConnect: true,
+    familyProfiles: true,
+    musicQuiz: true,
+  });
   const [logs, setLogs] = useState([]);
 
   const toast = (msg) => {

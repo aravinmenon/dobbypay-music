@@ -210,7 +210,11 @@ export default function ListeningDashboard({ accent = '#FF6B00' }) {
     soundscapePlays: 0,
     humSearchAttempts: 0,
     humSearchSuccesses: 0,
+    castSessions: 0,
+    kidsProfiles: 0,
+    quizCompletes: 0,
   });
+  const [growth, setGrowth] = useState({});
   const [pieMode, setPieMode] = useState('songs'); // 'songs' | 'users' | 'pairs'
   const [selectedUserFilter, setSelectedUserFilter] = useState('all');
 
@@ -223,6 +227,7 @@ export default function ListeningDashboard({ accent = '#FF6B00' }) {
       setTopListeners(data.topListeners || []);
       setUserSongBreakdown(data.userSongBreakdown || []);
       if (data.featureAnalytics) setFeatureAnalytics(data.featureAnalytics);
+      if (data.growthAnalytics) setGrowth(data.growthAnalytics);
     } catch (_) {
       setTopSongs([]);
       setTopListeners([]);
@@ -442,6 +447,48 @@ export default function ListeningDashboard({ accent = '#FF6B00' }) {
                 : '0%'}
             </strong>
             <span>Hum match rate</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <Users size={18} color="#FF6B00" />
+          <div>
+            <strong>{growth.activeSubscribers ?? 0}</strong>
+            <span>Active Premium</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <BarChart3 size={18} color="#22c55e" />
+          <div>
+            <strong>{growth.conversionRate != null ? `${growth.conversionRate}%` : '—'}</strong>
+            <span>Trial conversion</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <RefreshCw size={18} color="#ef4444" />
+          <div>
+            <strong>{growth.churnRate != null ? `${growth.churnRate}%` : '0%'}</strong>
+            <span>Churn</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <Headphones size={18} color="#38bdf8" />
+          <div>
+            <strong>{growth.castSessions ?? featureAnalytics.castSessions ?? 0}</strong>
+            <span>Cast sessions</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <Users size={18} color="#f59e0b" />
+          <div>
+            <strong>{growth.kidsProfiles ?? featureAnalytics.kidsProfiles ?? 0}</strong>
+            <span>Kids profiles</span>
+          </div>
+        </div>
+        <div className="listen-dash-stat">
+          <Sparkles size={18} color="#a855f7" />
+          <div>
+            <strong>{growth.quizParticipation ?? featureAnalytics.quizCompletes ?? 0}</strong>
+            <span>Quiz plays</span>
           </div>
         </div>
       </div>

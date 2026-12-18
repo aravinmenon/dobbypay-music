@@ -18,6 +18,10 @@ export const DEFAULT_FEATURE_FLAGS = {
   videosPage: false,
   apkDownload: true,
   designRequests: true,
+  premiumCheckout: true,
+  castConnect: true,
+  familyProfiles: true,
+  musicQuiz: true,
 };
 
 const DEFAULT_STATE = {

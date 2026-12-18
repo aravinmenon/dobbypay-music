@@ -25,4 +25,9 @@ export default {
   'settings.textScale': 'Text Size',
   'a11y.skipToContent': 'Skip to main content',
   'a11y.shortcuts': 'Keyboard Shortcuts',
+  'premium.title': 'Premium Plans',
+  'premium.upgrade': 'Upgrade to Premium',
+  'cast.connect': 'Connect to a device',
+  'family.profiles': 'Family profiles',
+  'games.title': 'Music Quiz & Challenges',
 };

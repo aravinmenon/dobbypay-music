@@ -14,6 +14,9 @@ import {
   ShieldCheck,
   LogOut,
   Wallet,
+  Crown,
+  Gamepad2,
+  Users,
 } from 'lucide-react';
 import DobbyPayLogo from './DobbyPayLogo';
 
@@ -28,6 +31,7 @@ export default function WebSidebar() {
     setShowAdminPanel,
     setShowSuperAdminModal,
     setShowWalletModal,
+    setShowFamilyModal,
     dobbyWallet,
     featureFlags,
   } = usePlayer();
@@ -44,6 +48,8 @@ export default function WebSidebar() {
     { id: 'directors', label: 'Directors', icon: Disc3 },
     { id: 'actors', label: 'Actors', icon: Clapperboard },
     ...(featureFlags?.videosPage ? [{ id: 'videos', label: 'Videos', icon: Tv }] : []),
+    ...(featureFlags?.premiumCheckout !== false ? [{ id: 'plans', label: 'Premium', icon: Crown }] : []),
+    ...(featureFlags?.musicQuiz !== false ? [{ id: 'games', label: 'Games', icon: Gamepad2 }] : []),
     { id: 'history', label: 'Recents', icon: History },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
@@ -75,6 +81,12 @@ export default function WebSidebar() {
           <button type="button" className="web-wallet-chip" onClick={() => setShowWalletModal(true)}>
             <Wallet size={16} />
             <span>₹{Number(dobbyWallet?.balance || 0).toFixed(0)}</span>
+          </button>
+        )}
+        {featureFlags?.familyProfiles !== false && (
+          <button type="button" className="web-nav-item" onClick={() => setShowFamilyModal(true)}>
+            <Users size={18} />
+            <span>Profiles</span>
           </button>
         )}
 

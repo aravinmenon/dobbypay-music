@@ -9,6 +9,7 @@ import ListeningDashboard from './ListeningDashboard';
 import BrandReleasePanel from './BrandReleasePanel';
 import DesignApprovalPanel from './DesignApprovalPanel';
 import PlatformControlPanel from './PlatformControlPanel';
+import PremiumAdminPanel from './PremiumAdminPanel';
 
 function isStaffRole(role) {
   const r = String(role || '').toLowerCase();
@@ -311,6 +312,7 @@ export default function SuperAdminStorageModal() {
           ) : mainTab === 'control' ? (
             <div className="sa-user-list" style={{ padding: '12px 20px 20px', overflow: 'auto' }}>
               <PlatformControlPanel accent="#f59e0b" triggerToast={triggerToast} />
+              <PremiumAdminPanel triggerToast={triggerToast} />
             </div>
           ) : (
             <>

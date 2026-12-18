@@ -28,6 +28,15 @@ const DEFAULT_ANALYTICS = {
   friendConnections: 0,
   languageDistribution: {},
   accessibilityUsage: 0,
+  premiumSubscribe: 0,
+  premiumCancel: 0,
+  premiumTrialStart: 0,
+  premiumPaymentFail: 0,
+  castSessions: 0,
+  kidsProfiles: 0,
+  quizStarts: 0,
+  quizCompletes: 0,
+  explicitTags: 0,
   updatedAt: null,
 };
 
@@ -59,6 +68,15 @@ export function incrementFeatureAnalytics(eventType) {
   if (eventType === 'podcast_play') state.podcastPlays += 1;
   if (eventType === 'friend_connect') state.friendConnections += 1;
   if (eventType === 'a11y_toggle') state.accessibilityUsage += 1;
+  if (eventType === 'premium_subscribe') state.premiumSubscribe += 1;
+  if (eventType === 'premium_cancel') state.premiumCancel += 1;
+  if (eventType === 'premium_trial_start') state.premiumTrialStart += 1;
+  if (eventType === 'premium_payment_fail') state.premiumPaymentFail += 1;
+  if (eventType === 'cast_session') state.castSessions += 1;
+  if (eventType === 'kids_profile_create') state.kidsProfiles += 1;
+  if (eventType === 'quiz_start') state.quizStarts += 1;
+  if (eventType === 'quiz_complete') state.quizCompletes += 1;
+  if (eventType === 'explicit_tag') state.explicitTags += 1;
   if (eventType && eventType.startsWith('lang:')) {
     const lang = eventType.slice(5);
     state.languageDistribution = state.languageDistribution || {};

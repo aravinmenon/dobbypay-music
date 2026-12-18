@@ -109,6 +109,16 @@ export async function downloadTrackWithProgress(track, { onProgress, signal } = 
   }
 
   const currentItems = getDownloadedItems();
+  // Enforce Premium unlimited-downloads entitlement (cached offline-safe)
+  try {
+    const cached = JSON.parse(localStorage.getItem('dobbypay_entitlements_cache_v1') || 'null');
+    const perks = cached?.entitlements?.perks;
+    if (perks && !perks.unlimitedDownloads && currentItems.length >= 10) {
+      throw new Error('Free plan download limit reached (10). Upgrade Premium for unlimited downloads.');
+    }
+  } catch (err) {
+    if (String(err?.message || '').includes('download limit')) throw err;
+  }
   if (getStorageUsageMb(currentItems) >= settings.storageLimitMb) {
     throw new Error(`Storage limit (${settings.storageLimitMb} MB) reached`);
   }

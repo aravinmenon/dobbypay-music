@@ -152,6 +152,25 @@ public class MainActivity extends BridgeActivity {
                 return "";
             }
         }, "AndroidBridge");
+
+        // Cast bridge stub — Web Cast SDK handles Chromecast; native list reserved for MediaRouter later
+        webView.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public String listDevices() {
+                return "[]";
+            }
+
+            @JavascriptInterface
+            public void connect(String deviceId, String payloadJson) {
+                // No-op stub: Chromecast uses the web Cast SDK inside the WebView.
+            }
+
+            @JavascriptInterface
+            public void disconnect() {}
+
+            @JavascriptInterface
+            public void setVolume(double level) {}
+        }, "AndroidCast");
     }
 
     /**

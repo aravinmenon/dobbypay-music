@@ -595,7 +595,22 @@ export function PlayerProvider({ children }) {
     videosPage: false,
     apkDownload: true,
     designRequests: true,
+    premiumCheckout: true,
+    castConnect: true,
+    familyProfiles: true,
+    musicQuiz: true,
   });
+  const [entitlements, setEntitlements] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('dobbypay_entitlements_cache_v1') || 'null')?.entitlements || null;
+    } catch {
+      return null;
+    }
+  });
+  const [castDevice, setCastDevice] = useState({ id: 'local', name: 'This device', type: 'local' });
+  const [kidsGate, setKidsGate] = useState(null);
+  const [showCastModal, setShowCastModal] = useState(false);
+  const [showFamilyModal, setShowFamilyModal] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -2083,6 +2098,17 @@ export function PlayerProvider({ children }) {
   };
 
   const playNext = async () => {
+    try {
+      if (entitlements && !entitlements?.perks?.unlimitedSkips) {
+        const { recordSkipServer } = await import('../services/premiumClient');
+        const skip = await recordSkipServer();
+        if (skip && skip.ok === false) {
+          triggerToast?.(skip.error || 'Skip limit reached — upgrade Premium');
+          return;
+        }
+      }
+    } catch (_) {}
+
     keepAndroidTimersAlive();
     const startTrack = (track, q, preferredIndex = null) => {
       const fn = playTrackRef.current || playTrack;
@@ -2764,6 +2790,43 @@ useEffect(() => {
   };
 }, []);
 
+const refreshEntitlements = async (payload) => {
+  try {
+    if (payload?.entitlements) {
+      setEntitlements(payload.entitlements);
+      return payload.entitlements;
+    }
+    const { fetchEntitlements } = await import('../services/premiumClient');
+    const data = await fetchEntitlements();
+    setEntitlements(data.entitlements || null);
+    return data.entitlements;
+  } catch {
+    return entitlements;
+  }
+};
+
+const refreshKidsGate = async () => {
+  try {
+    const { fetchKidsGate } = await import('../services/familyClient');
+    const gate = await fetchKidsGate();
+    setKidsGate(gate);
+    return gate;
+  } catch {
+    return kidsGate;
+  }
+};
+
+useEffect(() => {
+  if (!isLoggedIn) return undefined;
+  refreshEntitlements();
+  refreshKidsGate();
+  const id = setInterval(() => {
+    refreshEntitlements();
+    refreshKidsGate();
+  }, 5 * 60 * 1000);
+  return () => clearInterval(id);
+}, [isLoggedIn]);
+
 const [showWalletModal, setShowWalletModal] = useState(false);
 const [showTipModal, setShowTipModal] = useState(false);
 const [targetTipTrack, setTargetTipTrack] = useState(null);
@@ -3131,6 +3194,8 @@ const toggleLosslessMode = () => {
     if (showThemeModal) { setShowThemeModal(false); return true; }
     if (showWalletModal) { setShowWalletModal(false); return true; }
     if (showTipModal) { setShowTipModal(false); return true; }
+    if (showCastModal) { setShowCastModal(false); return true; }
+    if (showFamilyModal) { setShowFamilyModal(false); return true; }
     if (showAuthModal) { setShowAuthModal(false); return true; }
     if (showSuperAdminModal) { setShowSuperAdminModal(false); return true; }
     if (showAdminPanel) { setShowAdminPanel(false); return true; }
@@ -3359,6 +3424,17 @@ const toggleLosslessMode = () => {
         switchTrackLanguage,
         languageSwitchBusy,
         featureFlags,
+        entitlements,
+        refreshEntitlements,
+        castDevice,
+        setCastDevice,
+        kidsGate,
+        setKidsGate,
+        refreshKidsGate,
+        showCastModal,
+        setShowCastModal,
+        showFamilyModal,
+        setShowFamilyModal,
         seekTo,
         seekForward10,
         seekBackward10,

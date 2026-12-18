@@ -7,7 +7,7 @@ import { shareTrackOrPlaylist } from '../services/shareCard';
 import {
   ChevronDown, MoreVertical, Play, Pause, SkipBack, SkipForward,
   Shuffle, Repeat, Headphones, Share2, ListMusic,
-  RotateCcw, RotateCw, Heart, Plus, Check, Layers, Film, Sliders, Mic2, Maximize2, Users
+  RotateCcw, RotateCw, Heart, Plus, Check, Layers, Film, Sliders, Mic2, Maximize2, Users, Cast
 } from 'lucide-react';
 function formatTime(secs) {
   if (isNaN(secs) || secs === null) return "0:00";
@@ -56,6 +56,9 @@ export default function NowPlayingModal() {
     triggerToast,
     openMusicVideo,
     videoLoading,
+    setShowCastModal,
+    castDevice,
+    featureFlags,
   } = usePlayer();
 
   const [timerActive, setTimerActive] = useState(false);
@@ -504,16 +507,25 @@ export default function NowPlayingModal() {
 
       {/* ─── Bottom Device & Share / Queue Action Row ─── */}
       <div className="spotify-np-footer-row" style={{ marginTop: 'auto', paddingBottom: 16 }}>
-        {bluetoothDeviceName ? (
-          <div className="spotify-np-device-status" title="Connected Bluetooth audio">
+        {bluetoothDeviceName || (castDevice && castDevice.id !== 'local') ? (
+          <div className="spotify-np-device-status" title="Connected audio device">
             <Headphones size={17} color="#1db954" strokeWidth={2.5} />
-            <span>{bluetoothDeviceName}</span>
+            <span>{castDevice?.id && castDevice.id !== 'local' ? castDevice.name : bluetoothDeviceName}</span>
           </div>
         ) : (
           <div />
         )}
 
         <div className="spotify-np-footer-actions" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {featureFlags?.castConnect !== false && (
+            <button
+              className="spotify-np-footer-btn"
+              onClick={() => setShowCastModal(true)}
+              title="Connect to a device"
+            >
+              <Cast size={20} color={castDevice?.id && castDevice.id !== 'local' ? '#1db954' : '#ffffff'} />
+            </button>
+          )}
           <button
             className="spotify-np-footer-btn"
             onClick={() => {

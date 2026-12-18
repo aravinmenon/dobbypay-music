@@ -4,7 +4,7 @@ import { getSongCoverUrl } from '../services/phoneStorage';
 import {
   Play, Pause, Square, SkipBack, SkipForward, Shuffle, Repeat,
   Heart, Volume2, VolumeX, Mic2, Activity, Zap, Headphones, CheckCircle2,
-  RotateCcw, RotateCw, Check, ListMusic, Film, Sliders
+  RotateCcw, RotateCw, Check, ListMusic, Film, Sliders, Cast
 } from 'lucide-react';
 
 function formatTime(secs) {
@@ -53,6 +53,9 @@ export default function PlayerBar() {
     openMusicVideo,
     videoLoading,
     showVideoPlayer,
+    setShowCastModal,
+    featureFlags,
+    castDevice,
   } = usePlayer();
 
   const [miniFeedback, setMiniFeedback] = useState(null);
@@ -340,6 +343,15 @@ export default function PlayerBar() {
 
         {/* Right Tools & Volume */}
         <div className="player-right hide-mobile">
+          {featureFlags?.castConnect !== false && (
+            <button
+              className={`control-btn ${castDevice?.id && castDevice.id !== 'local' ? 'active' : ''}`}
+              onClick={() => setShowCastModal(true)}
+              title="Connect to a device"
+            >
+              <Cast size={18} />
+            </button>
+          )}
           <button
             className={`control-btn ${showVideoPlayer ? 'active' : ''}`}
             onClick={() => openMusicVideo()}

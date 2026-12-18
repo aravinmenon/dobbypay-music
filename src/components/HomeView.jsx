@@ -3,7 +3,7 @@ import { usePlayer } from '../context/PlayerContext';
 import { ALL_ACTORS, CURATED_TRACKS } from '../data/indianMusicData';
 import { getSongCoverUrl } from '../services/phoneStorage';
 import { apiFetch } from '../services/authService';
-import { Heart, Play, Disc3, Clapperboard, Radio, Sparkles, Car, Download, Users, Waves, Bell, Mic, BarChart3, Podcast } from 'lucide-react';
+import { Heart, Play, Disc3, Clapperboard, Radio, Sparkles, Car, Download, Users, Waves, Bell, Mic, BarChart3, Podcast, Crown, Gamepad2 } from 'lucide-react';
 import { buildDailyMixQueue } from '../services/dailyMix';
 import { MOOD_RADIOS, DECADE_RADIOS, buildMoodRadioQueue, buildDecadeRadioQueue } from '../services/radioEngine';
 
@@ -118,11 +118,14 @@ export default function HomeView() {
     setShowNotifications,
     setShowHumSearch,
     setShowSocialModal,
+    setShowFamilyModal,
     followedArtists,
     triggerToast,
     recentlyPlayedTracks,
     likedTracksData,
     recordDailyMixPlay,
+    featureFlags,
+    kidsGate,
   } = usePlayer();
   const [newEpisodes, setNewEpisodes] = useState([]);
 
@@ -367,16 +370,54 @@ export default function HomeView() {
           <Waves size={15} />
           Soundscapes
         </button>
-        <button
-          type="button"
-          className="sp-chip"
-          onClick={() => setShowHumSearch(true)}
-          style={{ flexShrink: 0 }}
-          title="Hum or Sing to Search"
-        >
-          <Mic size={15} />
-          Hum Search
-        </button>
+        {!kidsGate?.hideHumSearch && (
+          <button
+            type="button"
+            className="sp-chip"
+            onClick={() => setShowHumSearch(true)}
+            style={{ flexShrink: 0 }}
+            title="Hum or Sing to Search"
+          >
+            <Mic size={15} />
+            Hum Search
+          </button>
+        )}
+        {featureFlags?.premiumCheckout !== false && (
+          <button
+            type="button"
+            className="sp-chip"
+            onClick={() => setActiveView('plans')}
+            style={{ flexShrink: 0 }}
+            title="Premium Plans"
+          >
+            <Crown size={15} />
+            Premium
+          </button>
+        )}
+        {featureFlags?.musicQuiz !== false && !kidsGate?.kids && (
+          <button
+            type="button"
+            className="sp-chip"
+            onClick={() => setActiveView('games')}
+            style={{ flexShrink: 0 }}
+            title="Music Quiz & Daily Challenges"
+          >
+            <Gamepad2 size={15} />
+            Games
+          </button>
+        )}
+        {featureFlags?.familyProfiles !== false && (
+          <button
+            type="button"
+            className="sp-chip"
+            onClick={() => setShowFamilyModal(true)}
+            style={{ flexShrink: 0 }}
+            title="Family Profiles"
+          >
+            <Users size={15} />
+            Profiles
+          </button>
+        )}
         <button
           type="button"
           className="sp-chip"
@@ -397,16 +438,18 @@ export default function HomeView() {
           <Podcast size={15} />
           Podcasts
         </button>
-        <button
-          type="button"
-          className="sp-chip"
-          onClick={() => setShowSocialModal(true)}
-          style={{ flexShrink: 0 }}
-          title="Friend Activity & Social Feed"
-        >
-          <Users size={15} />
-          Friends
-        </button>
+        {!kidsGate?.hideSocial && (
+          <button
+            type="button"
+            className="sp-chip"
+            onClick={() => setShowSocialModal(true)}
+            style={{ flexShrink: 0 }}
+            title="Friend Activity & Social Feed"
+          >
+            <Users size={15} />
+            Friends
+          </button>
+        )}
       </div>
 
       {/* 2-column quick access — driven by listening history when available */}

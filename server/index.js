@@ -21,6 +21,12 @@ import {
 import { applySecurity, apiLimiter, authLimiter } from './middleware/security.js';
 import { optionalAuth, requireAuth, requireStaff } from './middleware/authJwt.js';
 import { registerAuthSecurityRoutes, issueSessionTokens } from './routes/authSecurity.js';
+import { registerPremiumRoutes } from './routes/premiumRoutes.js';
+import { registerFamilyRoutes } from './routes/familyRoutes.js';
+import { registerQuizRoutes } from './routes/quizRoutes.js';
+import { getRevenueDashboard } from './premiumService.js';
+import { kidsProfilesCount } from './familyService.js';
+import { quizParticipationCount } from './quizService.js';
 import { writeAuditLog } from './services/auditService.js';
 import {
   getActiveDesign,
@@ -161,7 +167,16 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Bypass-Tunnel-Reminder', 'X-Device-Id']
 }));
 
-app.use(express.json({ limit: '1mb' }));
+app.use(
+  express.json({
+    limit: '1mb',
+    verify: (req, _res, buf) => {
+      if (String(req.originalUrl || '').includes('/api/payments/razorpay/webhook')) {
+        req.rawBody = buf.toString('utf8');
+      }
+    },
+  })
+);
 // Skip rate limit for health/ping so Render deploy health checks never fail
 app.use('/api', (req, res, next) => {
   const p = req.path || '';
@@ -172,6 +187,9 @@ app.use(optionalAuth);
 
 registerSaavnRoutes(app);
 registerAuthSecurityRoutes(app);
+registerPremiumRoutes(app);
+registerFamilyRoutes(app);
+registerQuizRoutes(app);
 
 // MySQL connection initialization (+ offline Admin/Super Admin fallback + reconnect)
 initDatabase()
@@ -2089,7 +2107,19 @@ async function handleListeningDashboard(req, res) {
 
     // If no analytics yet, return empty shaped payload (UI shows empty state)
     const dashboard = buildDashboardFromRows(playRows, userMap);
-    dashboard.featureAnalytics = getFeatureAnalytics();
+    const fa = getFeatureAnalytics();
+    const revenue = getRevenueDashboard();
+    dashboard.featureAnalytics = fa;
+    dashboard.growthAnalytics = {
+      activeSubscribers: revenue.activeSubscribers,
+      churnRate: revenue.churnRate,
+      conversionRate: revenue.conversionApprox,
+      revenueInr: revenue.revenueInr,
+      castSessions: fa.castSessions || 0,
+      kidsProfiles: Math.max(fa.kidsProfiles || 0, kidsProfilesCount()),
+      quizParticipation: Math.max(fa.quizCompletes || 0, quizParticipationCount()),
+      premiumTrials: revenue.trials,
+    };
     return res.json(dashboard);
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
