@@ -3,28 +3,28 @@
   "packageId": "com.dobbypay.music",
   "releases": [
     {
-      "version": "1.2.3",
-      "label": "v1.2.3",
-      "file": "dobby-music-1.2.3.apk",
-      "url": "/downloads/dobby-music-1.2.3.apk",
+      "version": "1.2.4",
+      "label": "v1.2.4",
+      "file": "dobby-music-1.2.4.apk",
+      "url": "/downloads/dobby-music-1.2.4.apk",
       "latestUrl": "/downloads/dobby-music-latest.apk",
-      "sizeBytes": 4707140,
-      "builtAt": "2026-12-11T12:35:23.556Z",
+      "sizeBytes": 4576510,
+      "builtAt": "2026-12-18T09:12:00.703Z",
       "channel": "debug",
       "notes": "Android debug APK for sideload install"
     }
   ],
   "latest": {
-    "version": "1.2.3",
-    "label": "v1.2.3",
-    "file": "dobby-music-1.2.3.apk",
-    "url": "/downloads/dobby-music-1.2.3.apk",
+    "version": "1.2.4",
+    "label": "v1.2.4",
+    "file": "dobby-music-1.2.4.apk",
+    "url": "/downloads/dobby-music-1.2.4.apk",
     "latestUrl": "/downloads/dobby-music-latest.apk",
-    "sizeBytes": 4707140,
-    "builtAt": "2026-12-11T12:35:23.556Z",
+    "sizeBytes": 4576510,
+    "builtAt": "2026-12-18T09:12:00.703Z",
     "channel": "debug",
     "notes": "Android debug APK for sideload install"
   },
   "previous": null,
-  "updatedAt": "2026-12-11T12:35:23.567Z"
+  "updatedAt": "2026-12-18T09:12:00.821Z"
 }
